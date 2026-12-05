@@ -4,6 +4,7 @@ import express from 'express';
 const app = express();
 app.use(express.json());
 const PORT = process.env.PORT || 4000;
+console.log('process.env.PORT =', process.env.PORT);
 
 // In-memory storage: resets when the server restarts.
 let message = 'hello';
