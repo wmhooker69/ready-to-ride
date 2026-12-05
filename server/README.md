@@ -4,7 +4,7 @@ A minimal Express server with a tasks CRUD API. Data is stored in memory, so it 
 
 ## Requirements
 
-- Node.js 22.9 or newer (uses the built-in `--env-file-if-exists` flag)
+- Node.js 18 or newer (required by Express 5)
 
 ## Setup
 
@@ -20,7 +20,7 @@ Optionally create a `.env` file in the project root to choose the port:
 PORT=4000
 ```
 
-If there's no `.env` (or no `PORT` in it), the server uses port 4000. `.env` is git-ignored, so it's never committed.
+The server loads `.env` with [dotenv](https://www.npmjs.com/package/dotenv) when it starts. If there's no `.env` (or no `PORT` in it), the server uses port 4000. `.env` is git-ignored, so it's never committed.
 
 ## Run
 
