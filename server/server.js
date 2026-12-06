@@ -1,12 +1,8 @@
 import { loadConfig } from './config/db.js';
 import express from 'express';
 import morgan from 'morgan';
-
-// Logs when each request arrives, then passes it on to the next middleware.
-function requestTimer(req, res, next) {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
-  next();
-}
+import { requestTimer } from './middleware/logger.js';
+import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 app.use(morgan('dev'));
@@ -97,13 +93,8 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
 
-// Error handler: must come after all routes. Express recognizes it by its
-// four arguments. Logs the full error on the server, but sends the caller
-// only a generic message (never err.message or the stack trace).
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: 'Internal server error' });
-});
+// Error handler: must come after all routes (see middleware/errorHandler.js).
+app.use(errorHandler);
 
 // Express 5 calls this callback with an error if the server can't start.
 app.listen(PORT, (error) => {
