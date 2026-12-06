@@ -2,8 +2,15 @@ import 'dotenv/config';
 import express from 'express';
 import morgan from 'morgan';
 
+// Logs when each request arrives, then passes it on to the next middleware.
+function requestTimer(req, res, next) {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+  next();
+}
+
 const app = express();
 app.use(morgan('dev'));
+app.use(requestTimer);
 app.use(express.json());
 const PORT = process.env.PORT || 4000;
 
