@@ -91,6 +91,12 @@ app.delete('/tasks/:id', (req, res) => {
   res.status(204).end();
 });
 
+// 404 catch-all: runs only if no route above matched. Must come after all
+// routes and before the error handler.
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
 // Error handler: must come after all routes. Express recognizes it by its
 // four arguments. Logs the full error on the server, but sends the caller
 // only a generic message (never err.message or the stack trace).
