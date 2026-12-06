@@ -3,6 +3,7 @@ import express from 'express';
 import morgan from 'morgan';
 import { requestTimer } from './middleware/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import helloRouter from './routes/hello.js';
 import tasksRouter from './routes/tasks.js';
 
 const app = express();
@@ -11,23 +12,8 @@ app.use(requestTimer);
 app.use(express.json());
 const { port: PORT } = loadConfig();
 
-// In-memory storage: resets when the server restarts.
-let message = 'hello';
-
-app.get('/api/hello', (req, res) => {
-  res.json({ message });
-});
-
-app.put('/api/hello', (req, res) => {
-  const newMessage = req.body?.message;
-
-  if (typeof newMessage !== 'string' || newMessage.trim() === '') {
-    return res.status(400).json({ error: 'Body must include a non-empty "message" string' });
-  }
-
-  message = newMessage;
-  res.json({ message });
-});
+// Hello routes (see routes/hello.js).
+app.use('/api/hello', helloRouter);
 
 // Tasks routes (see routes/tasks.js).
 app.use('/tasks', tasksRouter);

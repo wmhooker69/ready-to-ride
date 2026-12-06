@@ -1,7 +1,7 @@
-import { Router } from 'express';
+import express from 'express';
 
 // All paths here are relative to where the router is mounted (/tasks in server.js).
-const router = Router();
+const router = express.Router();
 
 // Tasks: in-memory store, resets when the server restarts.
 let tasks = [
