@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import { loadConfig } from './config/db.js';
 import express from 'express';
 import morgan from 'morgan';
 
@@ -12,7 +12,7 @@ const app = express();
 app.use(morgan('dev'));
 app.use(requestTimer);
 app.use(express.json());
-const PORT = process.env.PORT || 4000;
+const { port: PORT } = loadConfig();
 
 // In-memory storage: resets when the server restarts.
 let message = 'hello';
