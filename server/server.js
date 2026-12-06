@@ -91,6 +91,14 @@ app.delete('/tasks/:id', (req, res) => {
   res.status(204).end();
 });
 
+// Error handler: must come after all routes. Express recognizes it by its
+// four arguments. Logs the full error on the server, but sends the caller
+// only a generic message (never err.message or the stack trace).
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
 // Express 5 calls this callback with an error if the server can't start.
 app.listen(PORT, (error) => {
   if (error) {
