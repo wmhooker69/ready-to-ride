@@ -1,4 +1,5 @@
 import express from 'express';
+import Task from '../models/Task.js';
 
 // All paths here are relative to where the router is mounted (/tasks in server.js).
 const router = express.Router();
@@ -10,17 +11,18 @@ let tasks = [
   { id: 3, title: 'Add proper status codes', done: false },
 ];
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
+  const tasks = await Task.find();
   res.json(tasks);
 });
 
-router.get('/:id', (req, res) => {
-  const task = tasks.find((t) => t.id === Number(req.params.id));
+router.get('/:id', async (req, res) => {
+  const task = await Task.findById(req.params.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
   res.status(200).json(task);
 });
 
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   const { title, done = false } = req.body ?? {};
 
   if (typeof title !== 'string' || title.trim() === '') {
@@ -35,7 +37,7 @@ router.post('/', (req, res) => {
   res.status(201).json(task);
 });
 
-router.put('/:id', (req, res) => {
+router.put('/:id', async (req, res) => {
   const task = tasks.find((t) => t.id === Number(req.params.id));
   if (!task) return res.status(404).json({ error: 'Task not found' });
 
@@ -53,7 +55,7 @@ router.put('/:id', (req, res) => {
   res.status(200).json(task);
 });
 
-router.delete('/:id', (req, res) => {
+router.delete('/:id', async (req, res) => {
   const id = Number(req.params.id);
   const task = tasks.find((t) => t.id === id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
