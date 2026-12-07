@@ -1,4 +1,4 @@
-import { loadConfig } from './config/db.js';
+import { loadConfig, connectDB } from './config/db.js';
 import express from 'express';
 import morgan from 'morgan';
 import { requestTimer } from './middleware/logger.js';
@@ -11,6 +11,7 @@ app.use(morgan('dev'));
 app.use(requestTimer);
 app.use(express.json());
 const { port: PORT } = loadConfig();
+connectDB();
 
 // Hello routes (see routes/hello.js).
 app.use('/api/hello', helloRouter);
