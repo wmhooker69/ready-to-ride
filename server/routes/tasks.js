@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import Task from '../models/Task.js';
 
 // All paths here are relative to where the router is mounted (/tasks in server.js).
@@ -64,6 +65,15 @@ function validateTask(body, { partial = false } = {}) {
 
   return { data };
 }
+
+// Every /:id route: reject ids that can't be a MongoDB id before querying,
+// so /tasks/abc gets a clear 400 instead of a database cast error.
+router.param('id', (req, res, next, id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    return res.status(400).json({ error: 'Task id is not valid' });
+  }
+  next();
+});
 
 router.get('/', async (req, res) => {
   const tasks = await Task.find();

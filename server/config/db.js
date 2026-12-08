@@ -12,8 +12,8 @@ export function loadConfig() {
 }
 
 // Connects to MongoDB using MONGODB_URI from .env.
-// The tasks routes still use the in-memory array, so the server keeps running
-// even if the database is unreachable; it just logs why.
+// If the database is unreachable the server keeps running and logs why;
+// the /tasks routes will fail until it connects.
 export async function connectDB() {
   const { mongoUri } = loadConfig();
 
