@@ -11,6 +11,9 @@ const router = express.Router();
 const PRIORITIES = ['low', 'medium', 'high'];
 const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority'];
 
+// Fields GET /tasks can be sorted by.
+const SORT_FIELDS = ['title', 'done', 'priority', 'createdAt', 'updatedAt'];
+
 // Checks a task body. Returns { error } on the first problem, or { data }
 // holding only the allowed fields. With partial: true (updates) every field
 // is optional, but any field that is sent must still pass its rule.
@@ -87,7 +90,18 @@ router.get('/', async (req, res) => {
     filter.done = req.query.done === 'true';
   }
 
-  const tasks = await Task.find(filter);
+  // Sort from the query string, e.g. /tasks?sort=title or ?sort=-createdAt
+  // (a leading - means descending). Only known fields are allowed, so callers
+  // can't sort on internal fields or send something Mongoose can't use.
+  // With no sort given, newest tasks come first.
+  const sort = req.query.sort ?? '-createdAt';
+  if (typeof sort !== 'string' || !SORT_FIELDS.includes(sort.replace(/^-/, ''))) {
+    return res.status(400).json({
+      error: `Sort must be one of ${SORT_FIELDS.join(', ')}, optionally starting with - for descending, for example /tasks?sort=-createdAt`,
+    });
+  }
+
+  const tasks = await Task.find(filter).sort(sort);
   res.json(tasks);
 });
 
