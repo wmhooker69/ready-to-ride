@@ -6,7 +6,7 @@ import User from '../models/User.js';
 const router = express.Router();
 
 const ALLOWED_FIELDS = ['name', 'email'];
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Checks a new-user body. Returns { error } or { data } with only allowed fields.
 function validateUser(body) {
