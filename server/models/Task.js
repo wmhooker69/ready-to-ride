@@ -27,6 +27,14 @@ const taskSchema = new mongoose.Schema(
       },
       default: 'medium',
     },
+    // The user who owns this task: the "many" side of a one-to-many
+    // relationship. Stores only the user's _id; populate('userId') swaps in
+    // the user document when reading. Optional, so older tasks stay valid.
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
   },
   // Adds createdAt and updatedAt to every document automatically.
   { timestamps: true }

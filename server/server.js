@@ -5,6 +5,7 @@ import { requestTimer } from './middleware/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import helloRouter from './routes/hello.js';
 import tasksRouter from './routes/tasks.js';
+import usersRouter from './routes/users.js';
 
 const app = express();
 app.use(morgan('dev'));
@@ -18,6 +19,9 @@ app.use('/api/hello', helloRouter);
 
 // Tasks routes (see routes/tasks.js).
 app.use('/tasks', tasksRouter);
+
+// Users routes (see routes/users.js). Tasks reference users by userId.
+app.use('/users', usersRouter);
 
 // 404 catch-all: runs only if no route above matched. Must come after all
 // routes and before the error handler.

@@ -1,6 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import Task from '../models/Task.js';
+import User from '../models/User.js';
 
 // All paths here are relative to where the router is mounted (/tasks in server.js).
 const router = express.Router();
@@ -9,7 +10,10 @@ const router = express.Router();
 // (including _id, createdAt, updatedAt, __v) is rejected, not silently dropped,
 // so the caller always knows exactly what was saved.
 const PRIORITIES = ['low', 'medium', 'high'];
-const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority'];
+const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority', 'userId'];
+
+// User fields shown when a task's userId is populated.
+const USER_FIELDS = 'name email';
 
 // Fields GET /tasks can be sorted by.
 const SORT_FIELDS = ['title', 'done', 'priority', 'createdAt', 'updatedAt'];
@@ -25,10 +29,10 @@ function validateTask(body, { partial = false } = {}) {
   const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
   if (unknown.length > 0) {
     const label = unknown.length === 1 ? 'Unknown field' : 'Unknown fields';
-    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are title, description, done, and priority.` };
+    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are title, description, done, priority, and userId.` };
   }
 
-  const { title, description, done, priority } = body;
+  const { title, description, done, priority, userId } = body;
   const data = {};
 
   // title: required on create; string, 1-200 characters after trimming.
@@ -62,11 +66,28 @@ function validateTask(body, { partial = false } = {}) {
     data.priority = priority;
   }
 
+  // userId: optional; a user's id as text, or null to remove the owner.
+  // Whether that user exists is checked in the route (it needs the database).
+  if (userId !== undefined) {
+    if (userId !== null && (typeof userId !== 'string' || !mongoose.isValidObjectId(userId))) {
+      return { error: 'userId must be a user\'s id (24 characters, from POST /users) or null' };
+    }
+    data.userId = userId;
+  }
+
   if (partial && Object.keys(data).length === 0) {
-    return { error: 'Nothing to update. Send at least one of: title, description, done, or priority.' };
+    return { error: 'Nothing to update. Send at least one of: title, description, done, priority, or userId.' };
   }
 
   return { data };
+}
+
+// Returns an error message if data.userId names a user that doesn't exist.
+async function checkUserExists(data) {
+  if (data.userId && !(await User.exists({ _id: data.userId }))) {
+    return 'No user exists with that userId';
+  }
+  return null;
 }
 
 // Every /:id route: reject ids that can't be a MongoDB id before querying,
@@ -88,6 +109,15 @@ router.get('/', async (req, res) => {
       return res.status(400).json({ error: 'The done filter must be true or false, for example /tasks?done=true' });
     }
     filter.done = req.query.done === 'true';
+  }
+
+  // Filter by owner, e.g. /tasks?userId=<id>. Matches the stored id, so it
+  // still finds tasks whose user has since been deleted.
+  if (req.query.userId !== undefined) {
+    if (typeof req.query.userId !== 'string' || !mongoose.isValidObjectId(req.query.userId)) {
+      return res.status(400).json({ error: 'The userId filter must be a user\'s id, for example /tasks?userId=<id>' });
+    }
+    filter.userId = req.query.userId;
   }
 
   // Sort from the query string, e.g. /tasks?sort=title or ?sort=-createdAt
@@ -113,12 +143,18 @@ router.get('/', async (req, res) => {
 
   // _id breaks ties (e.g. many tasks with done: false), so the order is the
   // same on every request and pages never repeat or skip a task.
-  const tasks = await Task.find(filter).sort(`${sort} _id`).skip(skip).limit(limit);
+  // populate swaps each userId for { _id, name, email }; if that user was
+  // deleted, userId comes back as null.
+  const tasks = await Task.find(filter)
+    .sort(`${sort} _id`)
+    .skip(skip)
+    .limit(limit)
+    .populate('userId', USER_FIELDS);
   res.json(tasks);
 });
 
 router.get('/:id', async (req, res) => {
-  const task = await Task.findById(req.params.id);
+  const task = await Task.findById(req.params.id).populate('userId', USER_FIELDS);
   if (!task) return res.status(404).json({ error: 'Task not found' });
   res.status(200).json(task);
 });
@@ -127,6 +163,8 @@ router.post('/', async (req, res) => {
   // Validate before touching the database; only checked fields are saved.
   const { error, data } = validateTask(req.body);
   if (error) return res.status(400).json({ error });
+  const userError = await checkUserExists(data);
+  if (userError) return res.status(400).json({ error: userError });
 
   const task = await Task.create(data);
   res.status(201).json(task);
@@ -136,6 +174,8 @@ router.put('/:id', async (req, res) => {
   // Same rules as create, but every field is optional.
   const { error, data } = validateTask(req.body, { partial: true });
   if (error) return res.status(400).json({ error });
+  const userError = await checkUserExists(data);
+  if (userError) return res.status(400).json({ error: userError });
 
   const task = await Task.findByIdAndUpdate(req.params.id, data, {
     new: true,
