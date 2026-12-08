@@ -22,7 +22,7 @@ app.use('/tasks', tasksRouter);
 // 404 catch-all: runs only if no route above matched. Must come after all
 // routes and before the error handler.
 app.use((req, res) => {
-  res.status(404).json({ error: 'Not found' });
+  res.status(404).json({ error: `No endpoint matches ${req.method} ${req.path}` });
 });
 
 // Error handler: must come after all routes (see middleware/errorHandler.js).

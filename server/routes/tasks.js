@@ -15,12 +15,13 @@ const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority'];
 // is optional, but any field that is sent must still pass its rule.
 function validateTask(body, { partial = false } = {}) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return { error: 'Body must be a JSON object' };
+    return { error: 'Request body must be a JSON object, for example { "title": "Buy milk" }' };
   }
 
   const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
   if (unknown.length > 0) {
-    return { error: `Unknown field(s): ${unknown.join(', ')}` };
+    const label = unknown.length === 1 ? 'Unknown field' : 'Unknown fields';
+    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are title, description, done, and priority.` };
   }
 
   const { title, description, done, priority } = body;
@@ -29,16 +30,16 @@ function validateTask(body, { partial = false } = {}) {
   // title: required on create; string, 1-200 characters after trimming.
   if (title !== undefined || !partial) {
     if (title === undefined || title === null) return { error: 'Title is required' };
-    if (typeof title !== 'string') return { error: 'Title must be a string' };
+    if (typeof title !== 'string') return { error: 'Title must be text' };
     const trimmed = title.trim();
-    if (trimmed.length < 1) return { error: 'Title cannot be empty' };
+    if (trimmed.length < 1) return { error: 'Title cannot be blank' };
     if (trimmed.length > 200) return { error: 'Title must be 200 characters or fewer' };
     data.title = trimmed;
   }
 
   // description: optional; string, up to 1000 characters after trimming.
   if (description !== undefined) {
-    if (typeof description !== 'string') return { error: 'Description must be a string' };
+    if (typeof description !== 'string') return { error: 'Description must be text' };
     const trimmed = description.trim();
     if (trimmed.length > 1000) return { error: 'Description must be 1000 characters or fewer' };
     data.description = trimmed;
@@ -47,18 +48,18 @@ function validateTask(body, { partial = false } = {}) {
   // done: optional; must be a real boolean. "yes", "true", 1, 5 and null are
   // rejected rather than guessed at.
   if (done !== undefined) {
-    if (typeof done !== 'boolean') return { error: 'Done must be true or false' };
+    if (typeof done !== 'boolean') return { error: 'Done must be true or false (not in quotes)' };
     data.done = done;
   }
 
   // priority: optional; one of low, medium, high.
   if (priority !== undefined) {
-    if (!PRIORITIES.includes(priority)) return { error: 'Priority must be low, medium, or high' };
+    if (!PRIORITIES.includes(priority)) return { error: 'Priority must be "low", "medium", or "high" (lowercase)' };
     data.priority = priority;
   }
 
   if (partial && Object.keys(data).length === 0) {
-    return { error: `Nothing to update; send at least one of: ${ALLOWED_FIELDS.join(', ')}` };
+    return { error: 'Nothing to update. Send at least one of: title, description, done, or priority.' };
   }
 
   return { data };
