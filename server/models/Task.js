@@ -12,6 +12,7 @@ const taskSchema = new mongoose.Schema(
     description: {
       type: String,
       trim: true,
+      maxlength: [1000, 'Description must be 1000 characters or fewer'],
       default: '',
     },
     done: {

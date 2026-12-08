@@ -4,15 +4,64 @@ import Task from '../models/Task.js';
 // All paths here are relative to where the router is mounted (/tasks in server.js).
 const router = express.Router();
 
-// Checks a title and returns an error message, or null if it is valid.
-// Used by both POST and PUT so create and update follow the same rules.
-function validateTitle(title) {
-  if (title === undefined || title === null) return 'Title is required';
-  if (typeof title !== 'string') return 'Title must be a string';
-  const trimmed = title.trim();
-  if (trimmed.length < 1) return 'Title cannot be empty';
-  if (trimmed.length > 200) return 'Title must be 200 characters or fewer';
-  return null;
+// Every field a caller may send, and its rule. Anything else in the body
+// (including _id, createdAt, updatedAt, __v) is rejected, not silently dropped,
+// so the caller always knows exactly what was saved.
+const PRIORITIES = ['low', 'medium', 'high'];
+const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority'];
+
+// Checks a task body. Returns { error } on the first problem, or { data }
+// holding only the allowed fields. With partial: true (updates) every field
+// is optional, but any field that is sent must still pass its rule.
+function validateTask(body, { partial = false } = {}) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Body must be a JSON object' };
+  }
+
+  const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
+  if (unknown.length > 0) {
+    return { error: `Unknown field(s): ${unknown.join(', ')}` };
+  }
+
+  const { title, description, done, priority } = body;
+  const data = {};
+
+  // title: required on create; string, 1-200 characters after trimming.
+  if (title !== undefined || !partial) {
+    if (title === undefined || title === null) return { error: 'Title is required' };
+    if (typeof title !== 'string') return { error: 'Title must be a string' };
+    const trimmed = title.trim();
+    if (trimmed.length < 1) return { error: 'Title cannot be empty' };
+    if (trimmed.length > 200) return { error: 'Title must be 200 characters or fewer' };
+    data.title = trimmed;
+  }
+
+  // description: optional; string, up to 1000 characters after trimming.
+  if (description !== undefined) {
+    if (typeof description !== 'string') return { error: 'Description must be a string' };
+    const trimmed = description.trim();
+    if (trimmed.length > 1000) return { error: 'Description must be 1000 characters or fewer' };
+    data.description = trimmed;
+  }
+
+  // done: optional; must be a real boolean. "yes", "true", 1, 5 and null are
+  // rejected rather than guessed at.
+  if (done !== undefined) {
+    if (typeof done !== 'boolean') return { error: 'Done must be true or false' };
+    data.done = done;
+  }
+
+  // priority: optional; one of low, medium, high.
+  if (priority !== undefined) {
+    if (!PRIORITIES.includes(priority)) return { error: 'Priority must be low, medium, or high' };
+    data.priority = priority;
+  }
+
+  if (partial && Object.keys(data).length === 0) {
+    return { error: `Nothing to update; send at least one of: ${ALLOWED_FIELDS.join(', ')}` };
+  }
+
+  return { data };
 }
 
 router.get('/', async (req, res) => {
@@ -27,33 +76,20 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { title, done = false } = req.body ?? {};
+  // Validate before touching the database; only checked fields are saved.
+  const { error, data } = validateTask(req.body);
+  if (error) return res.status(400).json({ error });
 
-  // Validate before touching the database.
-  const titleError = validateTitle(title);
-  if (titleError) return res.status(400).json({ error: titleError });
-  if (typeof done !== 'boolean') {
-    return res.status(400).json({ error: '"done" must be a boolean' });
-  }
-
-  const task = await Task.create(req.body);
+  const task = await Task.create(data);
   res.status(201).json(task);
 });
 
 router.put('/:id', async (req, res) => {
-  const { title, done } = req.body ?? {};
+  // Same rules as create, but every field is optional.
+  const { error, data } = validateTask(req.body, { partial: true });
+  if (error) return res.status(400).json({ error });
 
-  // Title is optional on update (you can change just "done"), but if it is
-  // sent it must pass the same checks as on create.
-  if (title !== undefined) {
-    const titleError = validateTitle(title);
-    if (titleError) return res.status(400).json({ error: titleError });
-  }
-  if (done !== undefined && typeof done !== 'boolean') {
-    return res.status(400).json({ error: '"done" must be a boolean' });
-  }
-
-  const task = await Task.findByIdAndUpdate(req.params.id, req.body, {
+  const task = await Task.findByIdAndUpdate(req.params.id, data, {
     new: true,
     runValidators: true, // apply the schema's rules (maxlength, enum) on updates too
   });
