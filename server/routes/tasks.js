@@ -18,8 +18,19 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   const { title, done = false } = req.body ?? {};
 
-  if (typeof title !== 'string' || title.trim() === '') {
+  // Validate title before touching the database; stop at the first problem.
+  if (title === undefined || title === null) {
     return res.status(400).json({ error: 'Title is required' });
+  }
+  if (typeof title !== 'string') {
+    return res.status(400).json({ error: 'Title must be a string' });
+  }
+  const trimmedTitle = title.trim();
+  if (trimmedTitle.length < 1) {
+    return res.status(400).json({ error: 'Title cannot be empty' });
+  }
+  if (trimmedTitle.length > 200) {
+    return res.status(400).json({ error: 'Title must be 200 characters or fewer' });
   }
   if (typeof done !== 'boolean') {
     return res.status(400).json({ error: '"done" must be a boolean' });
