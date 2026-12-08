@@ -101,7 +101,19 @@ router.get('/', async (req, res) => {
     });
   }
 
-  const tasks = await Task.find(filter).sort(sort);
+  // Pagination from the query string, e.g. /tasks?page=2&limit=10.
+  // Missing or invalid values (not a number, or below 1) fall back to page 1
+  // and 20 per page. The limit is capped at 100 so a caller can't request
+  // the whole collection in one go.
+  const parsedPage = parseInt(req.query.page, 10);
+  const parsedLimit = parseInt(req.query.limit, 10);
+  const page = parsedPage >= 1 ? parsedPage : 1;
+  const limit = parsedLimit >= 1 ? Math.min(parsedLimit, 100) : 20;
+  const skip = (page - 1) * limit;
+
+  // _id breaks ties (e.g. many tasks with done: false), so the order is the
+  // same on every request and pages never repeat or skip a task.
+  const tasks = await Task.find(filter).sort(`${sort} _id`).skip(skip).limit(limit);
   res.json(tasks);
 });
 
