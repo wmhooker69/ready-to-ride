@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { EMAIL_PATTERN } from './users.js';
+import { loginLimiter, signupLimiter } from '../middleware/rateLimit.js';
 
 // Account routes. Mounted at the root in app.js, so '/signup' here is POST /signup.
 const router = express.Router();
@@ -11,7 +12,7 @@ const router = express.Router();
 // SIGNUP - POST /signup
 // Creates an account. Only email, password, and name are read; anything else
 // in the body (role, _id, ...) is ignored, so nobody can sign up as an admin.
-router.post('/signup', async (req, res) => {
+router.post('/signup', signupLimiter, async (req, res) => {
   try {
     const { email, password, name } = req.body ?? {};
 
@@ -28,7 +29,12 @@ router.post('/signup', async (req, res) => {
       return res.status(400).json({ error: 'Password must be text, in quotes' });
     }
     if (password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return res.status(400).json({ error: `Password must be at least 8 characters long (yours has ${password.length}).` });
+    }
+    // bcrypt only uses the first 72 bytes, so anything longer would be
+    // silently ignored when checking the password. Refuse it instead.
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      return res.status(400).json({ error: 'Password must be 72 characters or fewer' });
     }
     if (name === undefined || name === null) {
       return res.status(400).json({ error: 'Name is required' });
@@ -78,7 +84,7 @@ const DUMMY_HASH = bcrypt.hashSync('no-user-has-this-password', 10);
 
 // LOGIN - POST /login
 // Checks email and password and, if they match, returns a token valid for 1 hour.
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
 
@@ -102,7 +108,7 @@ router.post('/login', async (req, res) => {
     }
 
     const token = jwt.sign(
-      { sub: user._id.toString(), email: user.email, role: user.role },
+      { sub: user._id, email: user.email, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: '1h' }
     );

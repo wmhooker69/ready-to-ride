@@ -1,6 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
 
 // All paths here are relative to where the router is mounted (/users in server.js).
 const router = express.Router();
@@ -41,13 +42,15 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
-router.get('/', async (req, res) => {
-  const users = await User.find().sort('-createdAt _id').limit(100);
+// User records hold everyone's email address, so reading them needs a login
+// token. '-password' leaves the password hash out of every response.
+router.get('/', requireAuth, async (req, res) => {
+  const users = await User.find().select('-password').sort('-createdAt _id').limit(100);
   res.json(users);
 });
 
-router.get('/:id', async (req, res) => {
-  const user = await User.findById(req.params.id);
+router.get('/:id', requireAuth, async (req, res) => {
+  const user = await User.findById(req.params.id).select('-password');
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json(user);
 });

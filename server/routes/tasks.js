@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import Task from '../models/Task.js';
 import User from '../models/User.js';
+import { requireAuth } from '../middleware/auth.js';
 
 // All paths here are relative to where the router is mounted (/tasks in server.js).
 const router = express.Router();
@@ -83,11 +84,21 @@ function validateTask(body, { partial = false } = {}) {
 }
 
 // Returns an error message if data.userId names a user that doesn't exist.
-async function checkUserExists(data) {
-  if (data.userId && !(await User.exists({ _id: data.userId }))) {
-    return 'No user exists with that userId';
+// Loads the task in the URL and checks it belongs to the logged-in user.
+// Sends 404 if there is no such task, or 403 if someone else owns it (tasks
+// with no owner belong to nobody), and returns null; the route should then
+// stop. Otherwise returns the task. `action` finishes the 403 message.
+async function findOwnedTask(req, res, action) {
+  const task = await Task.findById(req.params.id);
+  if (!task) {
+    res.status(404).json({ error: 'Task not found' });
+    return null;
   }
-  return null;
+  if (task.userId?.toString() !== req.user.sub) {
+    res.status(403).json({ error: `You do not have permission to ${action} this task.` });
+    return null;
+  }
+  return task;
 }
 
 // Every /:id route: reject ids that can't be a MongoDB id before querying,
@@ -99,11 +110,15 @@ router.param('id', (req, res, next, id) => {
   next();
 });
 
-router.get('/', async (req, res) => {
+// Tasks are personal to-do items, not a public catalogue, so reading them
+// needs a login token just like changing them does.
+router.get('/', requireAuth, async (req, res) => {
   // Build the filter from the query string, e.g. /tasks?done=true.
   // Query values always arrive as strings, so "true"/"false" are converted to
   // real booleans. Anything else is rejected rather than guessed at.
-  const filter = {};
+  // Only ever the logged-in user's own tasks. The id comes from the verified
+  // token, so the caller can't ask for anyone else's.
+  const filter = { userId: req.user.sub };
   if (req.query.done !== undefined) {
     if (req.query.done !== 'true' && req.query.done !== 'false') {
       return res.status(400).json({ error: 'The done filter must be true or false, for example /tasks?done=true' });
@@ -111,13 +126,10 @@ router.get('/', async (req, res) => {
     filter.done = req.query.done === 'true';
   }
 
-  // Filter by owner, e.g. /tasks?userId=<id>. Matches the stored id, so it
-  // still finds tasks whose user has since been deleted.
+  // The old ?userId= filter would now let a caller ask for someone else's
+  // tasks, so it is refused rather than silently ignored.
   if (req.query.userId !== undefined) {
-    if (typeof req.query.userId !== 'string' || !mongoose.isValidObjectId(req.query.userId)) {
-      return res.status(400).json({ error: 'The userId filter must be a user\'s id, for example /tasks?userId=<id>' });
-    }
-    filter.userId = req.query.userId;
+    return res.status(400).json({ error: 'The task list only shows your own tasks, so a userId filter is not accepted.' });
   }
 
   // Sort from the query string, e.g. /tasks?sort=title or ?sort=-createdAt
@@ -153,41 +165,65 @@ router.get('/', async (req, res) => {
   res.json(tasks);
 });
 
-router.get('/:id', async (req, res) => {
-  const task = await Task.findById(req.params.id).populate('userId', USER_FIELDS);
-  if (!task) return res.status(404).json({ error: 'Task not found' });
+router.get('/:id', requireAuth, async (req, res) => {
+  // Ownership is checked before populate replaces userId with the user document.
+  const task = await findOwnedTask(req, res, 'view');
+  if (!task) return;
+
+  await task.populate('userId', USER_FIELDS);
   res.status(200).json(task);
 });
 
-router.post('/', async (req, res) => {
+// Creating a task requires a login token; requireAuth runs first.
+router.post('/', requireAuth, async (req, res) => {
+  // The owner comes from the verified token, never from the request, so
+  // nobody can create a task in someone else's name.
+  if (req.body && typeof req.body === 'object' && 'userId' in req.body) {
+    return res.status(400).json({ error: 'Do not send userId when creating a task. The task is saved under the account you are logged in as.' });
+  }
+
   // Validate before touching the database; only checked fields are saved.
   const { error, data } = validateTask(req.body);
   if (error) return res.status(400).json({ error });
-  const userError = await checkUserExists(data);
-  if (userError) return res.status(400).json({ error: userError });
 
-  const task = await Task.create(data);
+  // The token can outlive the account (it stays valid for up to an hour).
+  if (!(await User.exists({ _id: req.user.sub }))) {
+    return res.status(401).json({ error: 'Your account no longer exists. Please sign up again.' });
+  }
+
+  const task = await Task.create({ ...data, userId: req.user.sub });
   res.status(201).json(task);
 });
 
-router.put('/:id', async (req, res) => {
+// Updating a task requires a login token; requireAuth runs first.
+router.put('/:id', requireAuth, async (req, res) => {
+  // Only the owner gets past this point; everyone else gets 404 or 403
+  // before their body is even looked at.
+  const task = await findOwnedTask(req, res, 'change');
+  if (!task) return;
+
+  // The owner can't be changed, or a task could be pushed onto someone
+  // else's list.
+  if (req.body && typeof req.body === 'object' && 'userId' in req.body) {
+    return res.status(400).json({ error: 'A task\'s owner cannot be changed, so do not send userId.' });
+  }
+
   // Same rules as create, but every field is optional.
   const { error, data } = validateTask(req.body, { partial: true });
   if (error) return res.status(400).json({ error });
-  const userError = await checkUserExists(data);
-  if (userError) return res.status(400).json({ error: userError });
 
-  const task = await Task.findByIdAndUpdate(req.params.id, data, {
-    new: true,
-    runValidators: true, // apply the schema's rules (maxlength, enum) on updates too
-  });
-  if (!task) return res.status(404).json({ error: 'Task not found' });
+  // save() runs the schema's rules (maxlength, enum) and updates updatedAt.
+  task.set(data);
+  await task.save();
   res.status(200).json(task);
 });
 
-router.delete('/:id', async (req, res) => {
-  const task = await Task.findByIdAndDelete(req.params.id);
-  if (!task) return res.status(404).json({ error: 'Task not found' });
+// Deleting a task requires a login token; requireAuth runs first.
+router.delete('/:id', requireAuth, async (req, res) => {
+  const task = await findOwnedTask(req, res, 'delete');
+  if (!task) return;
+
+  await task.deleteOne();
   res.status(200).json({ message: 'Task deleted', id: task._id });
 });
 
