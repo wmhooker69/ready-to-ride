@@ -1,4 +1,7 @@
+import 'dotenv/config';
 import express from 'express';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { EMAIL_PATTERN } from './users.js';
 
@@ -61,6 +64,57 @@ router.post('/signup', async (req, res) => {
     }
     console.error(error);
     res.status(500).json({ error: 'Something went wrong while creating your account. Please try again.' });
+  }
+});
+
+// One message for both "no such email" and "wrong password", so a caller
+// can't use this route to find out which emails have accounts.
+const INVALID_LOGIN = 'Invalid email or password.';
+
+// A real bcrypt hash of a random value. When no user matches, we still run
+// bcrypt.compare against this, so a wrong email takes as long as a wrong
+// password and the response time doesn't give the answer away either.
+const DUMMY_HASH = bcrypt.hashSync('no-user-has-this-password', 10);
+
+// LOGIN - POST /login
+// Checks email and password and, if they match, returns a token valid for 1 hour.
+router.post('/login', async (req, res) => {
+  try {
+    const { email, password } = req.body ?? {};
+
+    // Both must be text. This also blocks query tricks such as
+    // { "email": { "$ne": "" } }, which would otherwise match any user.
+    if (typeof email !== 'string' || email.trim() === '' || typeof password !== 'string' || password === '') {
+      return res.status(400).json({ error: 'Email and password are required, as text' });
+    }
+
+    // Emails are stored trimmed and lowercased, so look them up the same way.
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+
+    if (!user || !user.password) {
+      await bcrypt.compare(password, DUMMY_HASH);
+      return res.status(401).json({ error: INVALID_LOGIN });
+    }
+
+    const passwordMatches = await bcrypt.compare(password, user.password);
+    if (!passwordMatches) {
+      return res.status(401).json({ error: INVALID_LOGIN });
+    }
+
+    const token = jwt.sign(
+      { sub: user._id.toString(), email: user.email, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    // Build the user object by hand, so the password hash never leaves the server.
+    res.status(200).json({
+      token,
+      user: { id: user._id, email: user.email, name: user.name, role: user.role },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Something went wrong while logging in. Please try again.' });
   }
 });
 
