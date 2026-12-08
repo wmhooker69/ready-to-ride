@@ -76,7 +76,18 @@ router.param('id', (req, res, next, id) => {
 });
 
 router.get('/', async (req, res) => {
-  const tasks = await Task.find();
+  // Build the filter from the query string, e.g. /tasks?done=true.
+  // Query values always arrive as strings, so "true"/"false" are converted to
+  // real booleans. Anything else is rejected rather than guessed at.
+  const filter = {};
+  if (req.query.done !== undefined) {
+    if (req.query.done !== 'true' && req.query.done !== 'false') {
+      return res.status(400).json({ error: 'The done filter must be true or false, for example /tasks?done=true' });
+    }
+    filter.done = req.query.done === 'true';
+  }
+
+  const tasks = await Task.find(filter);
   res.json(tasks);
 });
 
