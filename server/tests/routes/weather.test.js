@@ -71,6 +71,37 @@ describe('GET /api/weather', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/key/i);
   });
 
+  test('504 when OpenWeatherMap takes longer than 5 seconds', async () => {
+    // A fetch that never answers on its own, only when its signal is aborted,
+    // like a real hung connection.
+    let signal;
+    globalThis.fetch = (url, options) =>
+      new Promise((resolve, reject) => {
+        signal = options.signal;
+        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      });
+
+    const started = Date.now();
+    const res = await request(app).get('/api/weather?city=London');
+
+    expect(res.status).toBe(504);
+    expect(res.body.error).toMatch(/took too long/);
+    expect(signal.aborted).toBe(true);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(4900);
+  }, 10_000);
+
+  test('502 when OpenWeatherMap sends a body that is not JSON', async () => {
+    globalThis.fetch = async () => new Response('<html>Bad Gateway</html>', { status: 200 });
+    const res = await request(app).get('/api/weather?city=London');
+    expect(res.status).toBe(502);
+  });
+
+  test('502 when OpenWeatherMap sends JSON without the expected fields', async () => {
+    fakeFetch(200, { unexpected: true });
+    const res = await request(app).get('/api/weather?city=London');
+    expect(res.status).toBe(502);
+  });
+
   test('502 when OpenWeatherMap cannot be reached', async () => {
     globalThis.fetch = async () => {
       throw new TypeError('fetch failed');
