@@ -22,6 +22,14 @@ PORT=4000
 
 The server loads `.env` with [dotenv](https://www.npmjs.com/package/dotenv) when it starts. If there's no `.env` (or no `PORT` in it), the server uses port 4000. `.env` is git-ignored, so it's never committed.
 
+### CORS
+
+Browsers may call this API only from one origin, set by `CLIENT_URL` (default `https://rem-app-five.vercel.app`). To use it from a frontend running locally, add to `.env`:
+
+```
+CLIENT_URL=http://localhost:3000
+```
+
 ## Run
 
 ```bash
