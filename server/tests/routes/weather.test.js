@@ -1,10 +1,12 @@
 import request from 'supertest';
 import app from '../../app.js';
+import { clearWeatherCache } from '../../routes/weather.js';
 
 // These tests never call OpenWeatherMap: global fetch is swapped for a fake
 // that records the URL it was given and returns a canned response.
 const realFetch = globalThis.fetch;
 const realKey = process.env.OWM_KEY;
+const realNow = Date.now;
 let calledWith;
 
 function fakeFetch(status, body) {
@@ -17,10 +19,12 @@ function fakeFetch(status, body) {
 beforeEach(() => {
   process.env.OWM_KEY = 'test-owm-key';
   calledWith = undefined;
+  clearWeatherCache();
 });
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  Date.now = realNow;
   process.env.OWM_KEY = realKey;
 });
 
@@ -108,5 +112,69 @@ describe('GET /api/weather', () => {
     };
     const res = await request(app).get('/api/weather?city=London');
     expect(res.status).toBe(502);
+  });
+
+  describe('last good result', () => {
+    const LONDON = { name: 'London', main: { temp: 11.6 }, weather: [{ description: 'light rain' }] };
+
+    test('a fresh result has only the three fields, no stale marker', async () => {
+      fakeFetch(200, LONDON);
+      const res = await request(app).get('/api/weather?city=London');
+      expect(res.body).toEqual({ city: 'London', temperature: 11.6, description: 'light rain' });
+    });
+
+    test('when OpenWeatherMap fails, returns the last good result marked stale', async () => {
+      fakeFetch(200, LONDON);
+      await request(app).get('/api/weather?city=London');
+
+      fakeFetch(503, { message: 'down' });
+      const res = await request(app).get('/api/weather?city=London');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ city: 'London', temperature: 11.6, description: 'light rain', stale: true });
+      expect(new Date(res.body.updatedAt).toString()).not.toBe('Invalid Date');
+    });
+
+    test('falls back on a network error too, and ignores case and spaces in the city', async () => {
+      fakeFetch(200, LONDON);
+      await request(app).get('/api/weather?city=London');
+
+      globalThis.fetch = async () => {
+        throw new TypeError('fetch failed');
+      };
+      const res = await request(app).get('/api/weather').query({ city: '  LONDON ' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.stale).toBe(true);
+    });
+
+    test('no fallback for a city that was never fetched', async () => {
+      fakeFetch(200, LONDON);
+      await request(app).get('/api/weather?city=London');
+
+      fakeFetch(503, { message: 'down' });
+      const res = await request(app).get('/api/weather?city=Paris');
+      expect(res.status).toBe(502);
+    });
+
+    test('no fallback when the saved result is more than 6 hours old', async () => {
+      fakeFetch(200, LONDON);
+      await request(app).get('/api/weather?city=London');
+
+      const sevenHours = 7 * 60 * 60 * 1000;
+      Date.now = () => realNow() + sevenHours;
+      fakeFetch(503, { message: 'down' });
+      const res = await request(app).get('/api/weather?city=London');
+      expect(res.status).toBe(502);
+    });
+
+    test('a 404 is not covered up by the cache', async () => {
+      fakeFetch(200, LONDON);
+      await request(app).get('/api/weather?city=London');
+
+      fakeFetch(404, { message: 'city not found' });
+      const res = await request(app).get('/api/weather?city=London');
+      expect(res.status).toBe(404);
+    });
   });
 });
