@@ -1,0 +1,81 @@
+import request from 'supertest';
+import app from '../../app.js';
+
+// These tests never call OpenWeatherMap: global fetch is swapped for a fake
+// that records the URL it was given and returns a canned response.
+const realFetch = globalThis.fetch;
+const realKey = process.env.OWM_KEY;
+let calledWith;
+
+function fakeFetch(status, body) {
+  globalThis.fetch = async (url) => {
+    calledWith = new URL(url);
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  };
+}
+
+beforeEach(() => {
+  process.env.OWM_KEY = 'test-owm-key';
+  calledWith = undefined;
+});
+
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  process.env.OWM_KEY = realKey;
+});
+
+describe('GET /api/weather', () => {
+  test('400 when city is missing or blank, without calling OpenWeatherMap', async () => {
+    fakeFetch(200, {});
+    for (const path of ['/api/weather', '/api/weather?city=', '/api/weather?city=%20%20']) {
+      const res = await request(app).get(path);
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/City is required/);
+    }
+    expect(calledWith).toBeUndefined();
+  });
+
+  test('builds the URL with the city, appid from OWM_KEY and units=metric', async () => {
+    fakeFetch(200, { name: 'São Paulo', main: { temp: 24.3 }, weather: [{ description: 'light rain' }] });
+    await request(app).get('/api/weather').query({ city: ' São Paulo ' });
+
+    expect(calledWith.origin + calledWith.pathname).toBe('https://api.openweathermap.org/data/2.5/weather');
+    expect(calledWith.searchParams.get('q')).toBe('São Paulo');
+    expect(calledWith.searchParams.get('appid')).toBe('test-owm-key');
+    expect(calledWith.searchParams.get('units')).toBe('metric');
+  });
+
+  test('returns only city, temperature and description', async () => {
+    fakeFetch(200, {
+      name: 'London',
+      main: { temp: 11.6, humidity: 80 },
+      weather: [{ id: 500, main: 'Rain', description: 'light rain' }],
+      coord: { lon: -0.13, lat: 51.51 },
+    });
+    const res = await request(app).get('/api/weather?city=london');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ city: 'London', temperature: 11.6, description: 'light rain' });
+  });
+
+  test('404 when OpenWeatherMap does not know the city', async () => {
+    fakeFetch(404, { cod: '404', message: 'city not found' });
+    const res = await request(app).get('/api/weather?city=Nowheresville');
+    expect(res.status).toBe(404);
+  });
+
+  test('502 with a generic message when OpenWeatherMap rejects the key', async () => {
+    fakeFetch(401, { cod: 401, message: 'Invalid API key' });
+    const res = await request(app).get('/api/weather?city=London');
+    expect(res.status).toBe(502);
+    expect(JSON.stringify(res.body)).not.toMatch(/key/i);
+  });
+
+  test('502 when OpenWeatherMap cannot be reached', async () => {
+    globalThis.fetch = async () => {
+      throw new TypeError('fetch failed');
+    };
+    const res = await request(app).get('/api/weather?city=London');
+    expect(res.status).toBe(502);
+  });
+});
