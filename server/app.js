@@ -9,6 +9,8 @@ import tasksRouter from './routes/tasks.js';
 import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
 import weatherRouter from './routes/weather.js';
+import itemsRouter from './routes/items.js';
+import { uploadDir } from './storage/storeFile.js';
 
 // Builds the Express app without connecting to a database or listening on a
 // port. server.js does those for real; tests import this file directly so
@@ -43,6 +45,15 @@ app.use(authRouter);
 
 // Weather routes (see routes/weather.js): GET /api/weather?city=...
 app.use('/api/weather', weatherRouter);
+
+// Item routes (see routes/items.js): POST /api/items/:id/image.
+app.use('/api/items', itemsRouter);
+
+// Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
+// trust the image Content-Type instead of guessing from the contents.
+app.use('/uploads', express.static(uploadDir(), {
+  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+}));
 
 // 404 catch-all: runs only if no route above matched. Must come after all
 // routes and before the error handler.
