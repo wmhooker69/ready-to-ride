@@ -56,10 +56,19 @@ export default function Weather() {
         {state.status === 'loading' && <p className="muted">Checking the weather…</p>}
         {state.status === 'error' && <p className="error">{state.message}</p>}
         {state.status === 'success' && (
-          <p>
-            <strong>{state.weather.city}</strong>: {Math.round(state.weather.temperature)}°C,{' '}
-            {state.weather.description}
-          </p>
+          <>
+            <p>
+              <strong>{state.weather.city}</strong>: {Math.round(state.weather.temperature)}°C,{' '}
+              {state.weather.description}
+            </p>
+            {/* The server couldn't get fresh weather and sent its last good result. */}
+            {state.weather.stale && (
+              <p className="muted">
+                Couldn&apos;t refresh. Showing the last reading from{' '}
+                {new Date(state.weather.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.
+              </p>
+            )}
+          </>
         )}
       </div>
     </section>
