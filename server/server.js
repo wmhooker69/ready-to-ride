@@ -1,3 +1,5 @@
+// Load .env into process.env before anything else reads it.
+import 'dotenv/config';
 import { loadConfig, connectDB } from './config/db.js';
 import app from './app.js';
 
