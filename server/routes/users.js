@@ -55,7 +55,8 @@ router.get('/:id', requireAuth, async (req, res) => {
   res.json(user);
 });
 
-router.post('/', async (req, res) => {
+// Creating and deleting users changes data, so both need a login token.
+router.post('/', requireAuth, async (req, res) => {
   const { error, data } = validateUser(req.body);
   if (error) return res.status(400).json({ error });
 
@@ -69,7 +70,7 @@ router.post('/', async (req, res) => {
 
 // Deletes only the user. Tasks that point at this user are deliberately left
 // alone, so their userId becomes a dangling reference (populate returns null).
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAuth, async (req, res) => {
   const user = await User.findByIdAndDelete(req.params.id);
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json({ message: 'User deleted', id: user._id });

@@ -1,4 +1,5 @@
 import express from 'express';
+import { requireAuth } from '../middleware/auth.js';
 
 // All paths here are relative to where the router is mounted (/api/hello in server.js).
 const router = express.Router();
@@ -10,7 +11,8 @@ router.get('/', (req, res) => {
   res.json({ message });
 });
 
-router.put('/', (req, res) => {
+// Changing the greeting changes it for everyone, so it needs a login token.
+router.put('/', requireAuth, (req, res) => {
   const newMessage = req.body?.message;
 
   if (typeof newMessage !== 'string' || newMessage.trim() === '') {
