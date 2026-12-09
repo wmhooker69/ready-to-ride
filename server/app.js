@@ -8,6 +8,7 @@ import helloRouter from './routes/hello.js';
 import tasksRouter from './routes/tasks.js';
 import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
+import weatherRouter from './routes/weather.js';
 
 // Builds the Express app without connecting to a database or listening on a
 // port. server.js does those for real; tests import this file directly so
@@ -39,6 +40,9 @@ app.use('/users', usersRouter);
 
 // Auth routes (see routes/auth.js): POST /signup.
 app.use(authRouter);
+
+// Weather routes (see routes/weather.js): GET /api/weather?city=...
+app.use('/api/weather', weatherRouter);
 
 // 404 catch-all: runs only if no route above matched. Must come after all
 // routes and before the error handler.
