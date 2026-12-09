@@ -1,4 +1,6 @@
+import 'dotenv/config';
 import express from 'express';
+import cors from 'cors';
 import morgan from 'morgan';
 import { requestTimer } from './middleware/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -11,6 +13,13 @@ import authRouter from './routes/auth.js';
 // port. server.js does those for real; tests import this file directly so
 // Supertest can send requests without starting a server.
 const app = express();
+
+// CORS goes first, so browser preflight (OPTIONS) requests are answered
+// before logging, body parsing, auth or the 404 handler can get to them.
+// Only the frontend's own origin may call this API from a browser: no
+// wildcard. Set CLIENT_URL in .env (e.g. http://localhost:3000) to change it.
+const CLIENT_URL = process.env.CLIENT_URL || 'https://rem-app-five.vercel.app';
+app.use(cors({ origin: CLIENT_URL }));
 
 // Skip request logging during tests so Jest output stays readable.
 if (process.env.NODE_ENV !== 'test') {
