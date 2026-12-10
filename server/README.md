@@ -42,6 +42,19 @@ You should see:
 Server running at http://localhost:4000
 ```
 
+## Smoke test
+
+With the server running, check the main rules end to end with curl:
+
+```bash
+./scripts/smoke-test.sh                        # against http://localhost:4000
+./scripts/smoke-test.sh http://localhost:4099  # or another address
+```
+
+It signs up two new users, creates a bike as the first, and checks that requests without a token get `401`, bad input gets `400`, and the second user gets `404` on the first user's bike for GET, PUT and DELETE (and that the bike survives). It prints `PASS` or `FAIL` per check and exits with `1` if anything failed.
+
+It uses whatever database the server is connected to: each run leaves two `smoke-...@example.com` users behind (the bike is deleted). Signup allows 5 tries a minute per address and each run uses 2, so a third run within a minute stops and asks you to wait.
+
 ## API
 
 All request and response bodies are JSON. Send `Content-Type: application/json` with POST and PUT requests.
