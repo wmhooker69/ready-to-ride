@@ -12,41 +12,28 @@ export const IMAGE_TYPES = {
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 // multer config: keep the upload in memory (req.file.buffer) instead of
-// writing it to disk, so storeFile decides where it goes. One file only,
-// at most 5 MB, and only the image types above.
+// writing it to disk, so storeFile decides where it goes.
 const upload = multer({
   storage: multer.memoryStorage(),
+
+  // Size cap: one file, at most 5 MB. Over the cap, multer stops reading and
+  // raises a MulterError with code LIMIT_FILE_SIZE (→ 413 in errorHandler.js).
   limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+
+  // Type whitelist: only the image types in IMAGE_TYPES get through. Anything
+  // else raises UNSUPPORTED_FILE_TYPE (→ 400 in errorHandler.js).
   fileFilter: (req, file, cb) => {
     if (IMAGE_TYPES[file.mimetype]) return cb(null, true);
-    const error = new Error(`Only ${Object.keys(IMAGE_TYPES).join(', ')} images are allowed.`);
-    error.status = 400;
+    const error = new Error(`Only ${Object.keys(IMAGE_TYPES).join(', ')} images are allowed (got ${file.mimetype}).`);
+    error.code = 'UNSUPPORTED_FILE_TYPE';
     cb(error);
   },
 });
 
-// Accepts a single file in the form field "image". multer's errors (too big,
-// wrong field name, wrong type) become clear 4xx answers here instead of
-// reaching the generic 500 error handler.
-export function uploadImage(req, res, next) {
-  upload.single('image')(req, res, (error) => {
-    if (!error) return next();
-
-    if (error instanceof multer.MulterError) {
-      if (error.code === 'LIMIT_FILE_SIZE') {
-        return res.status(413).json({ error: `Image must be ${MAX_IMAGE_BYTES / 1024 / 1024} MB or smaller.` });
-      }
-      if (error.code === 'LIMIT_UNEXPECTED_FILE' || error.code === 'LIMIT_FILE_COUNT') {
-        return res.status(400).json({ error: 'Send exactly one file, in the form field named "image".' });
-      }
-      return res.status(400).json({ error: `Upload failed: ${error.message}` });
-    }
-    if (error.status === 400) {
-      return res.status(400).json({ error: error.message });
-    }
-    next(error);
-  });
-}
+// Accepts a single file in the form field "image". Its errors go to the
+// central error handler (middleware/errorHandler.js), which turns them into
+// clear 4xx answers.
+export const uploadImage = upload.single('image');
 
 // The browser-supplied type (file.mimetype) can be faked, so also check the
 // first bytes really are that kind of image before storing anything.
