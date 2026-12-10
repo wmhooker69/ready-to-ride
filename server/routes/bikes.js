@@ -1,6 +1,6 @@
 import express from 'express';
 import mongoose from 'mongoose';
-import Bike, { BIKE_TYPES, MIN_YEAR, VIN_PATTERN, maxYear } from '../models/Bike.js';
+import Bike, { BIKE_TYPES, MIN_YEAR, ODOMETER_MAX, VIN_PATTERN, maxYear } from '../models/Bike.js';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -9,9 +9,9 @@ import { requireAuth } from '../middleware/auth.js';
 const router = express.Router();
 router.use(requireAuth);
 
-// Every field a caller may send. Anything else (userId, _id, createdAt, ...)
+// Every field a caller may send. Anything else (owner, _id, createdAt, ...)
 // is rejected rather than silently dropped, so the caller knows what was saved.
-const ALLOWED_FIELDS = ['type', 'make', 'model', 'year', 'nickname', 'vin', 'mileage'];
+const ALLOWED_FIELDS = ['type', 'make', 'model', 'year', 'nickname', 'vin', 'odometer'];
 const TEXT_MAX = 50;
 
 // Checks a required-on-create text field (make, model). Returns an error
@@ -37,8 +37,8 @@ function validateBike(body, { partial = false } = {}) {
   }
 
   // The owner always comes from the login token, never from the request.
-  if ('userId' in body) {
-    return { error: 'Do not send userId. A bike always belongs to the account you are logged in as.' };
+  if ('owner' in body || 'userId' in body) {
+    return { error: 'Do not send owner. A bike always belongs to the account you are logged in as.' };
   }
 
   const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
@@ -48,7 +48,7 @@ function validateBike(body, { partial = false } = {}) {
   }
 
   const data = {};
-  const { type, year, vin, mileage } = body;
+  const { type, year, vin, odometer } = body;
 
   // type: required on create; one of the four kinds.
   if (type !== undefined || !partial) {
@@ -88,12 +88,15 @@ function validateBike(body, { partial = false } = {}) {
     data.vin = cleaned;
   }
 
-  // mileage: optional; whole miles, not negative, not in quotes.
-  if (mileage !== undefined) {
-    if (typeof mileage !== 'number' || !Number.isInteger(mileage) || mileage < 0) {
-      return { error: 'Mileage must be a whole number of miles, 0 or more, not in quotes' };
+  // odometer: optional; whole miles from 0 to ODOMETER_MAX, not in quotes.
+  if (odometer !== undefined) {
+    if (typeof odometer !== 'number' || !Number.isInteger(odometer) || odometer < 0) {
+      return { error: 'Odometer must be a whole number of miles, 0 or more, not in quotes' };
     }
-    data.mileage = mileage;
+    if (odometer > ODOMETER_MAX) {
+      return { error: `Odometer must be ${ODOMETER_MAX.toLocaleString('en-US')} miles or less` };
+    }
+    data.odometer = odometer;
   }
 
   if (partial && Object.keys(data).length === 0) {
@@ -116,7 +119,7 @@ router.param('id', (req, res, next, id) => {
 // else's bike gets the same 404 as a missing one, so the API never confirms
 // that another rider's bike exists. Sends the 404 and returns null if absent.
 async function findOwnBike(req, res) {
-  const bike = await Bike.findOne({ _id: req.params.id, userId: req.user.sub });
+  const bike = await Bike.findOne({ _id: req.params.id, owner: req.user.sub });
   if (!bike) {
     res.status(404).json({ error: 'Bike not found' });
     return null;
@@ -128,7 +131,7 @@ async function findOwnBike(req, res) {
 // The logged-in user's bikes, newest first. _id breaks ties so the order is
 // the same on every request.
 router.get('/', async (req, res) => {
-  const bikes = await Bike.find({ userId: req.user.sub }).sort('-createdAt _id');
+  const bikes = await Bike.find({ owner: req.user.sub }).sort('-createdAt _id');
   res.json(bikes);
 });
 
@@ -140,7 +143,7 @@ router.get('/:id', async (req, res) => {
 
 // POST /api/bikes
 // Body: { "type", "make", "model", "year" } required; "nickname", "vin",
-// "mileage" optional.
+// "odometer" optional.
 router.post('/', async (req, res) => {
   const { error, data } = validateBike(req.body);
   if (error) return res.status(400).json({ error });
@@ -150,7 +153,7 @@ router.post('/', async (req, res) => {
     return res.status(401).json({ error: 'Your account no longer exists. Please sign up again.' });
   }
 
-  const bike = await Bike.create({ ...data, userId: req.user.sub });
+  const bike = await Bike.create({ ...data, owner: req.user.sub });
   res.status(201).json(bike);
 });
 

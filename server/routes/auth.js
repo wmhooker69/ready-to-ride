@@ -2,19 +2,18 @@ import 'dotenv/config';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
-import { EMAIL_PATTERN } from './users.js';
+import User, { EMAIL_PATTERN, DISPLAY_NAME_MAX } from '../models/User.js';
 import { loginLimiter, signupLimiter } from '../middleware/rateLimit.js';
 
 // Account routes. Mounted at the root in app.js, so '/signup' here is POST /signup.
 const router = express.Router();
 
 // SIGNUP - POST /signup
-// Creates an account. Only email, password, and name are read; anything else
+// Creates an account. Only email, password, and displayName are read; anything else
 // in the body (role, _id, ...) is ignored, so nobody can sign up as an admin.
 router.post('/signup', signupLimiter, async (req, res) => {
   try {
-    const { email, password, name } = req.body ?? {};
+    const { email, password, displayName } = req.body ?? {};
 
     if (email === undefined || email === null || email === '') {
       return res.status(400).json({ error: 'Email is required' });
@@ -36,14 +35,17 @@ router.post('/signup', signupLimiter, async (req, res) => {
     if (Buffer.byteLength(password, 'utf8') > 72) {
       return res.status(400).json({ error: 'Password must be 72 characters or fewer' });
     }
-    if (name === undefined || name === null) {
-      return res.status(400).json({ error: 'Name is required' });
+    if (displayName === undefined || displayName === null) {
+      return res.status(400).json({ error: 'Display name is required' });
     }
-    if (typeof name !== 'string') {
-      return res.status(400).json({ error: 'Name must be text' });
+    if (typeof displayName !== 'string') {
+      return res.status(400).json({ error: 'Display name must be text' });
     }
-    if (name.trim() === '') {
-      return res.status(400).json({ error: 'Name cannot be blank' });
+    if (displayName.trim() === '') {
+      return res.status(400).json({ error: 'Display name cannot be blank' });
+    }
+    if (displayName.trim().length > DISPLAY_NAME_MAX) {
+      return res.status(400).json({ error: `Display name must be ${DISPLAY_NAME_MAX} characters or fewer` });
     }
 
     // Match the model, which stores emails trimmed and lowercased.
@@ -52,11 +54,12 @@ router.post('/signup', signupLimiter, async (req, res) => {
       return res.status(409).json({ error: 'Email already registered.' });
     }
 
-    // The model's pre-save hook hashes the password before it is stored.
-    const user = await User.create({ email: normalizedEmail, password, name });
+    // Only the bcrypt hash is stored, never the password itself.
+    const passwordHash = await User.hashPassword(password);
+    const user = await User.create({ email: normalizedEmail, passwordHash, displayName: displayName.trim() });
 
     // Build the response by hand, so the password hash can never slip out.
-    res.status(201).json({ id: user._id, email: user.email, name: user.name });
+    res.status(201).json({ id: user._id, email: user.email, displayName: user.displayName });
   } catch (error) {
     // Two signups with the same email at the same moment can both pass the
     // check above; the database's unique index stops the second one here.
@@ -97,12 +100,12 @@ router.post('/login', loginLimiter, async (req, res) => {
     // Emails are stored trimmed and lowercased, so look them up the same way.
     const user = await User.findOne({ email: email.trim().toLowerCase() });
 
-    if (!user || !user.password) {
+    if (!user || !user.passwordHash) {
       await bcrypt.compare(password, DUMMY_HASH);
       return res.status(401).json({ error: INVALID_LOGIN });
     }
 
-    const passwordMatches = await bcrypt.compare(password, user.password);
+    const passwordMatches = await user.checkPassword(password);
     if (!passwordMatches) {
       return res.status(401).json({ error: INVALID_LOGIN });
     }
@@ -116,7 +119,7 @@ router.post('/login', loginLimiter, async (req, res) => {
     // Build the user object by hand, so the password hash never leaves the server.
     res.status(200).json({
       token,
-      user: { id: user._id, email: user.email, name: user.name, role: user.role },
+      user: { id: user._id, email: user.email, displayName: user.displayName, role: user.role },
     });
   } catch (error) {
     console.error(error);

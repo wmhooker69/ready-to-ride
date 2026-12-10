@@ -1,38 +1,37 @@
 import express from 'express';
 import mongoose from 'mongoose';
-import User from '../models/User.js';
+import User, { EMAIL_PATTERN, DISPLAY_NAME_MAX } from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 
 // All paths here are relative to where the router is mounted (/users in server.js).
 const router = express.Router();
 
-const ALLOWED_FIELDS = ['name', 'email'];
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_FIELDS = ['displayName', 'email'];
 
 // Checks a new-user body. Returns { error } or { data } with only allowed fields.
 function validateUser(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return { error: 'Request body must be a JSON object, for example { "name": "Ada", "email": "ada@example.com" }' };
+    return { error: 'Request body must be a JSON object, for example { "displayName": "Ada", "email": "ada@example.com" }' };
   }
 
   const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
   if (unknown.length > 0) {
     const label = unknown.length === 1 ? 'Unknown field' : 'Unknown fields';
-    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are name and email.` };
+    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are displayName and email.` };
   }
 
-  const { name, email } = body;
-  if (name === undefined || name === null) return { error: 'Name is required' };
-  if (typeof name !== 'string') return { error: 'Name must be text' };
-  if (name.trim().length < 1) return { error: 'Name cannot be blank' };
-  if (name.trim().length > 100) return { error: 'Name must be 100 characters or fewer' };
+  const { displayName, email } = body;
+  if (displayName === undefined || displayName === null) return { error: 'Display name is required' };
+  if (typeof displayName !== 'string') return { error: 'Display name must be text' };
+  if (displayName.trim().length < 1) return { error: 'Display name cannot be blank' };
+  if (displayName.trim().length > DISPLAY_NAME_MAX) return { error: `Display name must be ${DISPLAY_NAME_MAX} characters or fewer` };
 
   if (email === undefined || email === null) return { error: 'Email is required' };
   if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
     return { error: 'Email must be a valid email address, for example ada@example.com' };
   }
 
-  return { data: { name: name.trim(), email: email.trim().toLowerCase() } };
+  return { data: { displayName: displayName.trim(), email: email.trim().toLowerCase() } };
 }
 
 router.param('id', (req, res, next, id) => {
@@ -43,14 +42,14 @@ router.param('id', (req, res, next, id) => {
 });
 
 // User records hold everyone's email address, so reading them needs a login
-// token. '-password' leaves the password hash out of every response.
+// token. '-passwordHash' leaves the password hash out of every response.
 router.get('/', requireAuth, async (req, res) => {
-  const users = await User.find().select('-password').sort('-createdAt _id').limit(100);
+  const users = await User.find().select('-passwordHash').sort('-createdAt _id').limit(100);
   res.json(users);
 });
 
 router.get('/:id', requireAuth, async (req, res) => {
-  const user = await User.findById(req.params.id).select('-password');
+  const user = await User.findById(req.params.id).select('-passwordHash');
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json(user);
 });

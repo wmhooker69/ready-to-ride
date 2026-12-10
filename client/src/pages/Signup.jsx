@@ -35,7 +35,7 @@ export default function Signup() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: values.name.trim(),
+          displayName: values.name.trim(),
           email: values.email.trim(),
           password: values.password,
         }),
@@ -48,7 +48,7 @@ export default function Signup() {
           saveToken(body.token);
           navigate('/tasks', { replace: true });
         } else {
-          // Your server returns { id, email, name } without a token: log in next.
+          // Your server returns { id, email, displayName } without a token: log in next.
           navigate('/login', { replace: true, state: { email: body?.email ?? values.email.trim(), justSignedUp: true } });
         }
         return;

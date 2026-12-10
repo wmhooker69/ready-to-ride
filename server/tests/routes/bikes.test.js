@@ -27,7 +27,7 @@ afterAll(async () => {
 const PASSWORD = 'correct-horse-battery';
 
 async function signUpAndLogIn(email) {
-  await request(app).post('/signup').send({ email, password: PASSWORD, name: 'Rider' }).expect(201);
+  await request(app).post('/signup').send({ email, password: PASSWORD, displayName: 'Rider' }).expect(201);
   const res = await request(app).post('/login').send({ email, password: PASSWORD }).expect(200);
   return { id: res.body.user.id, token: res.body.token };
 }
@@ -67,22 +67,22 @@ describe('POST /api/bikes', () => {
     const res = await request(app)
       .post('/api/bikes')
       .set(auth(rider))
-      .send({ ...SPYDER, nickname: ' Red Rocket ', vin: '57xaauff8j8131234', mileage: 12500 });
+      .send({ ...SPYDER, nickname: ' Red Rocket ', vin: '57xaauff8j8131234', odometer: 12500 });
 
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       ...SPYDER,
       nickname: 'Red Rocket',
       vin: '57XAAUFF8J8131234',
-      mileage: 12500,
-      userId: rider.id,
+      odometer: 12500,
+      owner: rider.id,
     });
-    expect(await Bike.countDocuments({ userId: rider.id })).toBe(1);
+    expect(await Bike.countDocuments({ owner: rider.id })).toBe(1);
   });
 
   test('fills in defaults for the optional fields', async () => {
     const res = await request(app).post('/api/bikes').set(auth(rider)).send(SPYDER).expect(201);
-    expect(res.body).toMatchObject({ nickname: '', vin: '', mileage: 0 });
+    expect(res.body).toMatchObject({ nickname: '', vin: '', odometer: 0 });
   });
 
   test.each([
@@ -96,8 +96,9 @@ describe('POST /api/bikes', () => {
     [{ ...SPYDER, year: '2021' }, 'Year must be a whole number, not in quotes, for example 2021'],
     [{ ...SPYDER, year: 1850 }, /^Year must be between 1900 and \d{4}$/],
     [{ ...SPYDER, vin: 'SHORTVIN' }, /^VIN must be 17 letters/],
-    [{ ...SPYDER, mileage: -5 }, 'Mileage must be a whole number of miles, 0 or more, not in quotes'],
-    [{ ...SPYDER, mileage: '100' }, 'Mileage must be a whole number of miles, 0 or more, not in quotes'],
+    [{ ...SPYDER, odometer: -5 }, 'Odometer must be a whole number of miles, 0 or more, not in quotes'],
+    [{ ...SPYDER, odometer: '100' }, 'Odometer must be a whole number of miles, 0 or more, not in quotes'],
+    [{ ...SPYDER, odometer: 1_000_001 }, 'Odometer must be 1,000,000 miles or less'],
     [{ ...SPYDER, color: 'red' }, /^Unknown field: color\./],
   ])('rejects %j', async (body, message) => {
     const res = await request(app).post('/api/bikes').set(auth(rider)).send(body);
@@ -106,12 +107,12 @@ describe('POST /api/bikes', () => {
     expect(await Bike.countDocuments()).toBe(0);
   });
 
-  test('refuses a userId, so nobody can create a bike for someone else', async () => {
+  test.each(['owner', 'userId'])('refuses %s, so nobody can create a bike for someone else', async (field) => {
     const other = await signUpAndLogIn('other@example.com');
-    const res = await request(app).post('/api/bikes').set(auth(rider)).send({ ...SPYDER, userId: other.id });
+    const res = await request(app).post('/api/bikes').set(auth(rider)).send({ ...SPYDER, [field]: other.id });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/Do not send userId/);
+    expect(res.body.error).toMatch(/Do not send owner/);
     expect(await Bike.countDocuments()).toBe(0);
   });
 
@@ -135,12 +136,12 @@ describe('reading bikes', () => {
 
   beforeEach(async () => {
     const other = await signUpAndLogIn('other@example.com');
-    mine = await Bike.create({ ...SPYDER, userId: rider.id });
-    theirs = await Bike.create({ type: 'slingshot', make: 'Polaris', model: 'Slingshot R', year: 2022, userId: other.id });
+    mine = await Bike.create({ ...SPYDER, owner: rider.id });
+    theirs = await Bike.create({ type: 'slingshot', make: 'Polaris', model: 'Slingshot R', year: 2022, owner: other.id });
   });
 
   test('GET /api/bikes lists only my bikes, newest first', async () => {
-    const newer = await Bike.create({ type: 'trike', make: 'Harley-Davidson', model: 'Tri Glide', year: 2023, userId: rider.id });
+    const newer = await Bike.create({ type: 'trike', make: 'Harley-Davidson', model: 'Tri Glide', year: 2023, owner: rider.id });
 
     const res = await request(app).get('/api/bikes').set(auth(rider)).expect(200);
 
@@ -173,15 +174,15 @@ describe('PUT /api/bikes/:id', () => {
   let bike;
 
   beforeEach(async () => {
-    bike = await Bike.create({ ...SPYDER, mileage: 1000, userId: rider.id });
+    bike = await Bike.create({ ...SPYDER, odometer: 1000, owner: rider.id });
   });
 
   test('changes only the fields sent', async () => {
-    const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(rider)).send({ mileage: 15000, nickname: 'Big Red' });
+    const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(rider)).send({ odometer: 15000, nickname: 'Big Red' });
 
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ ...SPYDER, mileage: 15000, nickname: 'Big Red' });
-    expect((await Bike.findById(bike.id)).mileage).toBe(15000);
+    expect(res.body).toMatchObject({ ...SPYDER, odometer: 15000, nickname: 'Big Red' });
+    expect((await Bike.findById(bike.id)).odometer).toBe(15000);
   });
 
   test('a blank VIN clears it', async () => {
@@ -195,22 +196,23 @@ describe('PUT /api/bikes/:id', () => {
     [{ make: '' }, 'Make cannot be blank'],
     [{ year: 2020.5 }, 'Year must be a whole number, not in quotes, for example 2021'],
     [{ type: null }, 'Type is required'],
-    [{ userId: MISSING_ID }, /Do not send userId/],
+    [{ owner: MISSING_ID }, /Do not send owner/],
+    [{ userId: MISSING_ID }, /Do not send owner/],
     [{ _id: MISSING_ID }, /^Unknown field: _id\./],
   ])('rejects %j and leaves the bike unchanged', async (body, message) => {
     const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(rider)).send(body);
 
     expect(res.status).toBe(400);
     expect(res.body.error).toEqual(typeof message === 'string' ? message : expect.stringMatching(message));
-    expect(await Bike.findById(bike.id).lean()).toMatchObject({ ...SPYDER, mileage: 1000 });
+    expect(await Bike.findById(bike.id).lean()).toMatchObject({ ...SPYDER, odometer: 1000 });
   });
 
   test("gives 404 for someone else's bike and does not change it", async () => {
     const other = await signUpAndLogIn('other@example.com');
-    const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(other)).send({ mileage: 1 });
+    const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(other)).send({ odometer: 1 });
 
     expect(res.status).toBe(404);
-    expect((await Bike.findById(bike.id)).mileage).toBe(1000);
+    expect((await Bike.findById(bike.id)).odometer).toBe(1000);
   });
 });
 
@@ -218,7 +220,7 @@ describe('DELETE /api/bikes/:id', () => {
   let bike;
 
   beforeEach(async () => {
-    bike = await Bike.create({ ...SPYDER, userId: rider.id });
+    bike = await Bike.create({ ...SPYDER, owner: rider.id });
   });
 
   test('deletes my bike', async () => {

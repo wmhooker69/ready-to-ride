@@ -46,6 +46,23 @@ Server running at http://localhost:4000
 
 All request and response bodies are JSON. Send `Content-Type: application/json` with POST and PUT requests.
 
+### Health
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| GET | `/health` | | `200` `{ "status": "ok", "database": "connected", "uptime": 42 }` | `503` `{ "status": "error", "database": "disconnected", ... }` when MongoDB can't be reached |
+
+No login needed, so hosting platforms and uptime monitors can call it.
+
+### Accounts
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| POST | `/signup` | `{ "email", "password", "displayName" }` | `201` `{ "id", "email", "displayName" }` | `400` a missing or invalid field; `409` email already registered |
+| POST | `/login` | `{ "email", "password" }` | `200` `{ "token", "user": { "id", "email", "displayName", "role" } }` | `400`; `401` wrong email or password |
+
+The password is never stored: the User model keeps only a bcrypt hash in `passwordHash`, and it is left out of every response. Send the token from `/login` as `Authorization: Bearer <token>`; it lasts 1 hour.
+
 ### Tasks
 
 A task looks like:
@@ -79,8 +96,8 @@ A bike looks like:
   "year": 2021,
   "nickname": "Red Rocket",
   "vin": "57XAAUFF8J8131234",
-  "mileage": 12500,
-  "userId": "6b1acbf67c180466f3263b63",
+  "odometer": 12500,
+  "owner": "6b1acbf67c180466f3263b63",
   "createdAt": "2026-12-10T15:57:42.782Z",
   "updatedAt": "2026-12-10T15:57:42.782Z"
 }
@@ -93,9 +110,9 @@ A bike looks like:
 | `year` | Required whole number (not in quotes), 1900 to next year |
 | `nickname` | Optional text, 50 characters max |
 | `vin` | Optional: 17 letters and digits without I, O or Q, saved uppercase. Leave blank for bikes made before 1981 |
-| `mileage` | Optional whole number of miles, 0 or more (default 0) |
+| `odometer` | Optional whole number of miles, 0 to 1,000,000 (default 0) |
 
-`userId` and any other field are refused: the owner always comes from the token.
+`owner` (or `userId`) and any other field are refused: the owner always comes from the token.
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|

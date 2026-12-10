@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import Bike, { BIKE_TYPES, maxYear } from '../../models/Bike.js';
+import Bike, { BIKE_TYPES, ODOMETER_MAX, maxYear } from '../../models/Bike.js';
 
 // Throwaway MongoDB: real data is never touched.
 let mongo;
@@ -27,7 +27,7 @@ const validBike = (overrides = {}) => ({
   make: 'Can-Am',
   model: 'Spyder RT',
   year: 2021,
-  userId: owner,
+  owner,
   ...overrides,
 });
 
@@ -45,7 +45,7 @@ describe('Bike model', () => {
     expect(bike._id).toBeDefined();
     expect(bike.nickname).toBe('');
     expect(bike.vin).toBe('');
-    expect(bike.mileage).toBe(0);
+    expect(bike.odometer).toBe(0);
     expect(bike.createdAt).toBeInstanceOf(Date);
     expect(bike.updatedAt).toBeInstanceOf(Date);
   });
@@ -68,7 +68,7 @@ describe('Bike model', () => {
     expect(bike.vin).toBe('57XAAUFF8J8131234');
   });
 
-  test.each(['type', 'make', 'model', 'year', 'userId'])('requires %s', async (field) => {
+  test.each(['type', 'make', 'model', 'year', 'owner'])('requires %s', async (field) => {
     const message = await errorFor(field, { [field]: undefined });
     expect(message).toMatch(/required|belong to a user/);
   });
@@ -105,8 +105,14 @@ describe('Bike model', () => {
     expect(await errorFor('vin', { vin: '57XAAUFF8J81312-4' })).toBe(message); // dash
   });
 
-  test('rejects negative or fractional mileage', async () => {
-    expect(await errorFor('mileage', { mileage: -1 })).toBe('Mileage cannot be negative');
-    expect(await errorFor('mileage', { mileage: 12.5 })).toBe('Mileage must be a whole number of miles');
+  test('accepts an odometer of 0 up to the maximum', async () => {
+    expect(await errorFor('odometer', { odometer: 0 })).toBeUndefined();
+    expect(await errorFor('odometer', { odometer: ODOMETER_MAX })).toBeUndefined();
+  });
+
+  test('rejects a negative, fractional or impossibly high odometer', async () => {
+    expect(await errorFor('odometer', { odometer: -1 })).toBe('Odometer cannot be negative');
+    expect(await errorFor('odometer', { odometer: ODOMETER_MAX + 1 })).toBe('Odometer must be 1,000,000 miles or less');
+    expect(await errorFor('odometer', { odometer: 12.5 })).toBe('Odometer must be a whole number of miles');
   });
 });

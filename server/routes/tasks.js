@@ -14,7 +14,7 @@ const PRIORITIES = ['low', 'medium', 'high'];
 const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority', 'userId'];
 
 // User fields shown when a task's userId is populated.
-const USER_FIELDS = 'name email';
+const USER_FIELDS = 'displayName email';
 
 // Fields GET /tasks can be sorted by.
 const SORT_FIELDS = ['title', 'done', 'priority', 'createdAt', 'updatedAt'];
@@ -155,7 +155,7 @@ router.get('/', requireAuth, async (req, res) => {
 
   // _id breaks ties (e.g. many tasks with done: false), so the order is the
   // same on every request and pages never repeat or skip a task.
-  // populate swaps each userId for { _id, name, email }; if that user was
+  // populate swaps each userId for { _id, displayName, email }; if that user was
   // deleted, userId comes back as null.
   const tasks = await Task.find(filter)
     .sort(`${sort} _id`)

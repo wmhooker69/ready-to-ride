@@ -1,28 +1,37 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-// A user owns tasks: the "one" side of a one-to-many relationship.
-// Tasks point at a user through task.userId; a user does not list its tasks.
+// Same rule the signup and /users routes use, so all three agree.
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const DISPLAY_NAME_MAX = 100;
+
+// bcrypt cost factor: each +1 doubles the time to hash (and to guess).
+const BCRYPT_ROUNDS = 10;
+
+// A rider's account. Bikes, tasks and items point at a user by its _id.
 const userSchema = new mongoose.Schema(
   {
     email: {
       type: String,
       required: [true, 'Email is required'],
-      unique: true,
+      unique: true, // a database index: two accounts can never share an email
       lowercase: true,
       trim: true,
+      match: [EMAIL_PATTERN, 'Email must be a valid email address, for example ada@example.com'],
     },
-    password: {
+    // Only ever a bcrypt hash, never the password itself. Set it with
+    // User.hashPassword(plain); check a login with user.checkPassword(plain).
+    passwordHash: {
       type: String,
-      required: [true, 'Password is required'],
-      minlength: [8, 'Password must be at least 8 characters'],
+      required: [true, 'Password hash is required'],
     },
-    name: {
+    displayName: {
       type: String,
-      required: [true, 'Name is required'],
+      required: [true, 'Display name is required'],
       trim: true,
-      maxlength: [100, 'Name must be 100 characters or fewer'],
+      maxlength: [DISPLAY_NAME_MAX, `Display name must be ${DISPLAY_NAME_MAX} characters or fewer`],
     },
+    // Put into the login token. Signup always makes a "user".
     role: {
       type: String,
       enum: {
@@ -32,16 +41,28 @@ const userSchema = new mongoose.Schema(
       default: 'user',
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    // Whenever a user is turned into JSON (e.g. res.json(user)), drop the
+    // hash, so it can't leak out of the API by accident.
+    toJSON: {
+      transform: (doc, ret) => {
+        delete ret.passwordHash;
+        return ret;
+      },
+    },
+  }
 );
 
-// Hash the password before it is stored, so the database never holds it in
-// plain text. Validation runs first, so the 8-character minimum is checked
-// against what the user typed, not against the hash.
-userSchema.pre('save', async function () {
-  if (!this.isModified('password')) return;
-  this.password = await bcrypt.hash(this.password, 10);
-});
+// Turns a plain password into a hash to store in passwordHash.
+userSchema.statics.hashPassword = function hashPassword(plain) {
+  return bcrypt.hash(plain, BCRYPT_ROUNDS);
+};
+
+// True if plain is this user's password.
+userSchema.methods.checkPassword = function checkPassword(plain) {
+  return bcrypt.compare(plain, this.passwordHash);
+};
 
 const User = mongoose.model('User', userSchema);
 

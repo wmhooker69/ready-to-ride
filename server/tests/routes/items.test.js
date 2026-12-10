@@ -39,7 +39,7 @@ afterAll(async () => {
 const PASSWORD = 'correct-horse-battery';
 
 async function signUpAndLogIn(email) {
-  await request(app).post('/signup').send({ email, password: PASSWORD, name: 'Test User' }).expect(201);
+  await request(app).post('/signup').send({ email, password: PASSWORD, displayName: 'Test User' }).expect(201);
   const res = await request(app).post('/login').send({ email, password: PASSWORD }).expect(200);
   return { id: res.body.user.id, token: res.body.token };
 }

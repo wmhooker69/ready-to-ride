@@ -11,6 +11,10 @@ export const MIN_YEAR = 1900;
 // empty for those.
 export const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;
 
+// Highest odometer reading accepted. Far above any real bike: it catches
+// typos like an extra zero or three.
+export const ODOMETER_MAX = 1_000_000;
+
 // Latest model year accepted: next year, because new models go on sale early.
 // A function, not a constant, so a server running over New Year stays right.
 export const maxYear = () => new Date().getFullYear() + 1;
@@ -71,19 +75,20 @@ const bikeSchema = new mongoose.Schema(
         message: 'VIN must be 17 letters and digits, without I, O or Q',
       },
     },
-    // Current odometer reading, in miles.
-    mileage: {
+    // Current odometer reading, in whole miles.
+    odometer: {
       type: Number,
       default: 0,
-      min: [0, 'Mileage cannot be negative'],
+      min: [0, 'Odometer cannot be negative'],
+      max: [ODOMETER_MAX, `Odometer must be ${ODOMETER_MAX.toLocaleString('en-US')} miles or less`],
       validate: {
         validator: Number.isInteger,
-        message: 'Mileage must be a whole number of miles',
+        message: 'Odometer must be a whole number of miles',
       },
     },
-    // The owner. Every bike route only ever shows or changes the logged-in
-    // user's own bikes.
-    userId: {
+    // The rider who owns it. Every bike route only ever shows or changes the
+    // logged-in user's own bikes.
+    owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'Every bike must belong to a user'],

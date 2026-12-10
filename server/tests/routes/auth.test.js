@@ -39,7 +39,7 @@ const PASSWORD = 'correct-horse-battery';
 // Signs a user up through the real route, logs them in, and returns
 // { id, token } for sending as "Authorization: Bearer <token>".
 async function signUpAndLogIn(email, name = 'Test User') {
-  await request(app).post('/signup').send({ email, password: PASSWORD, name }).expect(201);
+  await request(app).post('/signup').send({ email, password: PASSWORD, displayName: name }).expect(201);
   const res = await request(app).post('/login').send({ email, password: PASSWORD }).expect(200);
   return { id: res.body.user.id, token: res.body.token };
 }
@@ -48,30 +48,31 @@ describe('POST /signup', () => {
   it('creates a user and stores a bcrypt hash, not the plain password', async () => {
     const res = await request(app)
       .post('/signup')
-      .send({ email: 'ada@example.com', password: PASSWORD, name: 'Ada' });
+      .send({ email: 'ada@example.com', password: PASSWORD, displayName: 'Ada' });
 
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({ id: expect.any(String), email: 'ada@example.com', name: 'Ada' });
+    expect(res.body).toEqual({ id: expect.any(String), email: 'ada@example.com', displayName: 'Ada' });
+    expect(res.body.passwordHash).toBeUndefined();
     expect(res.body.password).toBeUndefined();
 
     // Look at what was actually saved, not just what the route said.
     const saved = await User.findById(res.body.id);
     expect(saved).not.toBeNull();
-    expect(saved.password).not.toBe(PASSWORD);
-    expect(saved.password).toMatch(/^\$2[aby]\$10\$/); // bcrypt, cost factor 10
-    expect(await bcrypt.compare(PASSWORD, saved.password)).toBe(true);
+    expect(saved.passwordHash).not.toBe(PASSWORD);
+    expect(saved.passwordHash).toMatch(/^\$2[aby]\$10\$/); // bcrypt, cost factor 10
+    expect(await bcrypt.compare(PASSWORD, saved.passwordHash)).toBe(true);
   });
 });
 
 describe('POST /login', () => {
   it('returns 200 and a token for the right email and password', async () => {
-    await request(app).post('/signup').send({ email: 'ada@example.com', password: PASSWORD, name: 'Ada' });
+    await request(app).post('/signup').send({ email: 'ada@example.com', password: PASSWORD, displayName: 'Ada' });
 
     const res = await request(app).post('/login').send({ email: 'ada@example.com', password: PASSWORD });
 
     expect(res.status).toBe(200);
     expect(typeof res.body.token).toBe('string');
-    expect(res.body.user).toEqual({ id: expect.any(String), email: 'ada@example.com', name: 'Ada', role: 'user' });
+    expect(res.body.user).toEqual({ id: expect.any(String), email: 'ada@example.com', displayName: 'Ada', role: 'user' });
 
     // The token is genuine: it verifies with the secret and names this user.
     const payload = jwt.verify(res.body.token, process.env.JWT_SECRET);
@@ -81,7 +82,7 @@ describe('POST /login', () => {
   });
 
   it('returns 401 and no token for a wrong password', async () => {
-    await request(app).post('/signup').send({ email: 'ada@example.com', password: PASSWORD, name: 'Ada' });
+    await request(app).post('/signup').send({ email: 'ada@example.com', password: PASSWORD, displayName: 'Ada' });
 
     const res = await request(app).post('/login').send({ email: 'ada@example.com', password: 'wrong-password' });
 
