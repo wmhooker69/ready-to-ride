@@ -137,3 +137,63 @@ describe('POST /api/items/:id/image', () => {
     expect(res400.status).toBe(400);
   });
 });
+
+describe('POST /api/items', () => {
+  let user;
+  beforeEach(async () => {
+    user = await signUpAndLogIn('maker@example.com');
+  });
+  const create = (body) =>
+    request(app).post('/api/items').set('Authorization', `Bearer ${user.token}`).send(body);
+
+  test('201: creates an item owned by the logged-in user, with no image yet', async () => {
+    const res = await create({ name: '  Lamp  ' });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ name: 'Lamp', imageUrl: '', userId: user.id });
+    expect(await Item.countDocuments()).toBe(1);
+  });
+
+  test('400 for a missing, blank, non-text or too-long name', async () => {
+    for (const body of [{}, { name: '   ' }, { name: 42 }, { name: 'x'.repeat(201) }]) {
+      const res = await create(body);
+      expect(res.status).toBe(400);
+    }
+    expect(await Item.countDocuments()).toBe(0);
+  });
+
+  test('400 when sending userId or imageUrl: owner comes from the token, image from the upload', async () => {
+    const other = await signUpAndLogIn('someone@example.com');
+    const res1 = await create({ name: 'Lamp', userId: other.id });
+    const res2 = await create({ name: 'Lamp', imageUrl: 'http://evil.example/x.png' });
+
+    expect(res1.status).toBe(400);
+    expect(res2.status).toBe(400);
+    expect(await Item.countDocuments()).toBe(0);
+  });
+
+  test('401 without a token', async () => {
+    const res = await request(app).post('/api/items').send({ name: 'Lamp' });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe('GET /api/items', () => {
+  test('returns only my items, newest first', async () => {
+    const me = await signUpAndLogIn('me@example.com');
+    const other = await signUpAndLogIn('them@example.com');
+    await Item.create({ name: 'Older', userId: me.id, createdAt: new Date('2026-01-01') });
+    await Item.create({ name: 'Newer', userId: me.id, createdAt: new Date('2026-02-01') });
+    await Item.create({ name: 'Not mine', userId: other.id });
+
+    const res = await request(app).get('/api/items').set('Authorization', `Bearer ${me.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((item) => item.name)).toEqual(['Newer', 'Older']);
+  });
+
+  test('401 without a token', async () => {
+    const res = await request(app).get('/api/items');
+    expect(res.status).toBe(401);
+  });
+});
