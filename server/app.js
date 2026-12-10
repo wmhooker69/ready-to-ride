@@ -10,6 +10,7 @@ import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
 import weatherRouter from './routes/weather.js';
 import itemsRouter from './routes/items.js';
+import bikesRouter from './routes/bikes.js';
 import { uploadDir } from './storage/storeFile.js';
 
 // Builds the Express app without connecting to a database or listening on a
@@ -49,6 +50,10 @@ app.use('/api/weather', weatherRouter);
 // Item routes (see routes/items.js): GET and POST /api/items,
 // POST /api/items/:id/image.
 app.use('/api/items', itemsRouter);
+
+// Bike routes (see routes/bikes.js): the logged-in user's own bikes,
+// GET/POST /api/bikes and GET/PUT/DELETE /api/bikes/:id.
+app.use('/api/bikes', bikesRouter);
 
 // Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
 // trust the image Content-Type instead of guessing from the contents.

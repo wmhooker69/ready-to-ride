@@ -64,6 +64,47 @@ A task looks like:
 
 New task ids are generated with `Date.now()`. The server starts with three example tasks.
 
+### Bikes
+
+Every bike route needs a login token (`Authorization: Bearer <token>` from `POST /login`) and only ever sees the logged-in user's own bikes. Another rider's bike gets the same `404` as one that doesn't exist.
+
+A bike looks like:
+
+```json
+{
+  "_id": "6b1acbf67c180466f3263b64",
+  "type": "spyder",
+  "make": "Can-Am",
+  "model": "Spyder RT",
+  "year": 2021,
+  "nickname": "Red Rocket",
+  "vin": "57XAAUFF8J8131234",
+  "mileage": 12500,
+  "userId": "6b1acbf67c180466f3263b63",
+  "createdAt": "2026-12-10T15:57:42.782Z",
+  "updatedAt": "2026-12-10T15:57:42.782Z"
+}
+```
+
+| Field | Rule |
+|---|---|
+| `type` | Required: `motorcycle`, `spyder`, `slingshot` or `trike` |
+| `make`, `model` | Required text, 50 characters max |
+| `year` | Required whole number (not in quotes), 1900 to next year |
+| `nickname` | Optional text, 50 characters max |
+| `vin` | Optional: 17 letters and digits without I, O or Q, saved uppercase. Leave blank for bikes made before 1981 |
+| `mileage` | Optional whole number of miles, 0 or more (default 0) |
+
+`userId` and any other field are refused: the owner always comes from the token.
+
+| Method | Path | Body | Success | Errors |
+|---|---|---|---|---|
+| GET | `/api/bikes` | | `200` my bikes, newest first | `401` no or bad token |
+| GET | `/api/bikes/:id` | | `200` the bike | `400` bad id; `401`; `404` not found or not mine |
+| POST | `/api/bikes` | `type`, `make`, `model`, `year` (+ optional fields) | `201` the new bike | `400` a rule above; `401` |
+| PUT | `/api/bikes/:id` | any fields to change | `200` the updated bike | `400` a rule above or nothing to update; `401`; `404` |
+| DELETE | `/api/bikes/:id` | | `200` `{ "message": "Bike deleted", "id": "..." }` | `401`; `404` |
+
 ### Hello
 
 | Method | Path | Body | Success | Errors |
