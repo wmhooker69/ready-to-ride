@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { apiFetch, getToken, clearToken, SessionExpiredError } from '../api.js';
 import Weather from '../components/Weather.jsx';
 
@@ -49,9 +49,12 @@ function TaskList({ token }) {
     <main className="card">
       <header className="row">
         <h1>My tasks</h1>
-        <button type="button" className="quiet" onClick={logOut}>
-          Log out
-        </button>
+        <nav className="row gap">
+          <Link to="/items">Items</Link>
+          <button type="button" className="quiet" onClick={logOut}>
+            Log out
+          </button>
+        </nav>
       </header>
 
       {/* 1. Loading */}

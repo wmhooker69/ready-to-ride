@@ -78,3 +78,20 @@ a { color: #2f6feb; }
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+.card.wide { width: min(640px, 92vw); }
+.row.gap { gap: 12px; }
+.new-item { margin-top: 20px; flex-wrap: wrap; }
+.new-item .error { flex-basis: 100%; }
+
+.items { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 12px; }
+.item { display: flex; gap: 16px; padding: 12px; border: 1px solid #e3e6ea; border-radius: 10px; }
+.item h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.item-body { flex: 1; min-width: 0; }
+.thumb { width: 96px; height: 96px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #f4f5f7; }
+.thumb.empty { display: grid; place-items: center; color: #6b7280; font-size: 0.8rem; }
+
+.upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.upload input[type="file"] { padding: 6px; font-size: 0.85rem; max-width: 100%; }
+.upload .preview { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+.upload .error { flex-basis: 100%; font-size: 0.85rem; }
