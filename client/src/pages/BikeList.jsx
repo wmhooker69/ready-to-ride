@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { api, isSessionExpired } from '../api.js';
 import { bikeTitle, formatMiles, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
+import RecallCheck from '../components/RecallCheck.jsx';
 
 // /bikes: the logged-in rider's garage. GET /api/bikes for the list, and
 // DELETE /api/bikes/:id (after a confirm) from each row. ProtectedRoute
@@ -118,6 +119,7 @@ function BikeRow({ bike, onDeleted }) {
           {deleting ? 'Deleting…' : 'Delete'}
         </button>
       </div>
+      <RecallCheck bikeId={bike._id} bikeTitle={title} />
     </li>
   );
 }
