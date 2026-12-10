@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { apiFetch, getToken, SessionExpiredError } from '../api.js';
+import { api, isSessionExpired } from '../api.js';
 import AppNav from '../components/AppNav.jsx';
 import Weather from '../components/Weather.jsx';
 
+// ProtectedRoute (App.jsx) keeps logged-out visitors away.
 export default function Tasks() {
-  const token = getToken();
-  // Not logged in: go to the login page instead of fetching.
-  if (!token) return <Navigate to="/login" replace />;
-  return <TaskList token={token} />;
-}
-
-function TaskList({ token }) {
   // One of: { status: 'loading' } | { status: 'error', message } | { status: 'success', tasks }
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0); // bump to retry
@@ -19,21 +12,18 @@ function TaskList({ token }) {
   useEffect(() => {
     const controller = new AbortController();
 
-    // apiFetch adds the token and handles 401 (clears it, goes to /login).
-    apiFetch('/tasks', { signal: controller.signal })
-      .then(async (res) => {
-        const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.message ?? `Server responded ${res.status}`);
-        setState({ status: 'success', tasks: body });
-      })
+    // api() adds the token; a 401 logs the rider out and ProtectedRoute
+    // sends them to /login.
+    api('/tasks', { signal: controller.signal })
+      .then((tasks) => setState({ status: 'success', tasks }))
       .catch((err) => {
         if (err.name === 'AbortError') return; // left the page before it finished
-        if (err instanceof SessionExpiredError) return; // already redirecting
+        if (isSessionExpired(err)) return; // already going to /login
         setState({ status: 'error', message: err.message });
       });
 
     return () => controller.abort();
-  }, [token, attempt]);
+  }, [attempt]);
 
   function retry() {
     setState({ status: 'loading' });

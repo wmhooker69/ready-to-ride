@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
-import { apiFetch, getToken, SessionExpiredError } from '../api.js';
+import { Link, useLocation } from 'react-router-dom';
+import { api, isSessionExpired } from '../api.js';
 import { bikeTitle, formatMiles, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
 
-// GET /api/bikes: the logged-in rider's garage.
+// GET /api/bikes: the logged-in rider's garage. ProtectedRoute (App.jsx)
+// keeps logged-out visitors away.
 export default function Bikes() {
-  if (!getToken()) return <Navigate to="/login" replace />;
-  return <BikeList />;
-}
-
-function BikeList() {
   const location = useLocation();
   // One of: loading | error (message) | success (bikes)
   const [state, setState] = useState({ status: 'loading' });
@@ -20,14 +16,10 @@ function BikeList() {
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch('/api/bikes', { signal: controller.signal })
-      .then(async (res) => {
-        const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.message ?? `Server responded ${res.status}`);
-        setState({ status: 'success', bikes: body });
-      })
+    api('/api/bikes', { signal: controller.signal })
+      .then((bikes) => setState({ status: 'success', bikes }))
       .catch((err) => {
-        if (err.name === 'AbortError' || err instanceof SessionExpiredError) return;
+        if (err.name === 'AbortError' || isSessionExpired(err)) return;
         setState({ status: 'error', message: err.message });
       });
     return () => controller.abort();
@@ -58,7 +50,7 @@ function BikeList() {
 
       {state.status === 'error' && (
         <div role="alert">
-          <p className="error">Couldn&apos;t load your bikes ({state.message}).</p>
+          <p className="error">Couldn&apos;t load your bikes. {state.message}</p>
           <button type="button" onClick={retry}>Try again</button>
         </div>
       )}
@@ -87,19 +79,15 @@ function BikeRow({ bike, onDeleted }) {
     setDeleting(true);
     setError(null);
     try {
-      const res = await apiFetch(`/api/bikes/${bike._id}`, { method: 'DELETE' });
-      // 404: it's already gone (deleted in another tab), so drop it here too.
-      if (res.ok || res.status === 404) {
-        onDeleted(bike._id, title);
-        return;
-      }
-      const body = await res.json().catch(() => null);
-      setError(body?.message ?? `Couldn't delete (${res.status}).`);
+      await api(`/api/bikes/${bike._id}`, { method: 'DELETE' });
+      onDeleted(bike._id, title);
     } catch (err) {
-      if (err instanceof SessionExpiredError) return;
-      setError("Couldn't reach the server. Is it running?");
+      if (isSessionExpired(err)) return;
+      // 404: it's already gone (deleted in another tab), so drop it here too.
+      if (err.status === 404) return onDeleted(bike._id, title);
+      setError(err.message);
+      setDeleting(false);
     }
-    setDeleting(false);
   }
 
   return (

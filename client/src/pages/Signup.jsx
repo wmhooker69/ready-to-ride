@@ -1,15 +1,21 @@
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { API_URL, apiFetch, saveToken } from '../api.js';
-import { validateSignup, PASSWORD_MIN, NAME_MAX } from '../validation.js';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth.js';
+import { NAME_MAX, PASSWORD_MIN, validateSignup } from '../validation.js';
 
 export default function Signup() {
+  const { isLoggedIn, signup } = useAuth();
   const navigate = useNavigate();
-  const [values, setValues] = useState({ name: '', email: '', password: '' });
+  const { state } = useLocation();
+  const destination = state?.from ?? '/bikes';
+
+  const [values, setValues] = useState({ displayName: '', email: '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const inFlight = useRef(false); // blocks double-submit before re-render
+  const inFlight = useRef(false); // blocks a double-submit before re-render
+
+  if (isLoggedIn && !submitting) return <Navigate to={destination} replace />;
 
   function update(event) {
     const { name, value } = event.target;
@@ -30,40 +36,13 @@ export default function Signup() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const res = await apiFetch('/api/auth/signup', {
-        auth: false,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          displayName: values.name.trim(),
-          email: values.email.trim(),
-          password: values.password,
-        }),
-      });
-      const body = await res.json().catch(() => null);
-
-      if (res.status === 201) {
-        if (body?.token) {
-          // Signup logged us in: go straight to the garage.
-          saveToken(body.token);
-          navigate('/bikes', { replace: true });
-        } else {
-          // Fallback: no token in the reply, so send them to log in.
-          navigate('/login', { replace: true, state: { email: body?.email ?? values.email.trim(), justSignedUp: true } });
-        }
-        return;
-      }
-
-      if (res.status === 409) {
-        setFieldErrors({ email: 'An account with that email already exists.' });
-        return;
-      }
-
-      // 400 (server-side validation), 429 (too many attempts), 500...
-      setError(body?.message ?? `Sign-up failed (${res.status}). Please try again.`);
-    } catch {
-      setError("Couldn't reach the server. Is it running on " + API_URL + '?');
-    } finally {
+      // Signup logs the new rider straight in.
+      await signup({ displayName: values.displayName.trim(), email: values.email.trim(), password: values.password });
+      navigate(destination, { replace: true });
+    } catch (err) {
+      // 409: put the message next to the email field, where the fix is.
+      if (err.status === 409) setFieldErrors({ email: err.message });
+      else setError(err.message); // always a friendly sentence from api.js
       inFlight.current = false;
       setSubmitting(false);
     }
@@ -73,14 +52,17 @@ export default function Signup() {
     <main className="card">
       <h1>Create an account</h1>
       <form onSubmit={handleSubmit} noValidate>
-        <Field label="Name" error={fieldErrors.name}>
-          <input name="name" autoComplete="name" maxLength={NAME_MAX} value={values.name} onChange={update} />
+        <Field label="Display name" error={fieldErrors.displayName}>
+          <input name="displayName" autoComplete="nickname" maxLength={NAME_MAX} value={values.displayName}
+                 onChange={update} disabled={submitting} />
         </Field>
         <Field label="Email" error={fieldErrors.email}>
-          <input name="email" type="email" autoComplete="email" value={values.email} onChange={update} />
+          <input name="email" type="email" autoComplete="email" value={values.email}
+                 onChange={update} disabled={submitting} />
         </Field>
         <Field label="Password" error={fieldErrors.password} hint={`At least ${PASSWORD_MIN} characters`}>
-          <input name="password" type="password" autoComplete="new-password" value={values.password} onChange={update} />
+          <input name="password" type="password" autoComplete="new-password" value={values.password}
+                 onChange={update} disabled={submitting} />
         </Field>
 
         {error && <p className="error" role="alert">{error}</p>}
@@ -90,7 +72,7 @@ export default function Signup() {
         </button>
       </form>
       <p className="muted switch">
-        Already have an account? <Link to="/login">Log in</Link>
+        Already have an account? <Link to="/login" state={state?.from ? { from: state.from } : undefined}>Log in</Link>
       </p>
     </main>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { apiFetch, SessionExpiredError } from '../api.js';
+import { api, isSessionExpired } from '../api.js';
 
 // Same limits as the server (middleware/upload.js), checked here first so the
 // user hears about a wrong file right away instead of after uploading it.
@@ -57,22 +57,15 @@ export default function ImageUpload({ itemId, onUploaded }) {
       form.append('image', file); // field name the server's multer expects
 
       // No Content-Type header: the browser sets multipart/form-data with the
-      // right boundary itself. apiFetch adds the login token.
-      const res = await apiFetch(`/api/items/${itemId}/image`, { method: 'POST', body: form });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        // 400 bad file, 403 not yours, 404 gone, 413 too big: the server's words.
-        setError(body?.message ?? `Upload failed (${res.status}).`);
-        return;
-      }
-
-      onUploaded(body);
+      // right boundary itself. api() adds the login token.
+      onUploaded(await api(`/api/items/${itemId}/image`, { method: 'POST', body: form }));
       setFile(null);
       setPreview(null);
       if (inputRef.current) inputRef.current.value = '';
     } catch (err) {
-      if (err instanceof SessionExpiredError) return; // already going to /login
-      setError("Couldn't reach the server. Is it running?");
+      if (isSessionExpired(err)) return; // already going to /login
+      // 400 bad file, 403 not yours, 404 gone, 413 too big: a sentence to show.
+      setError(err.message);
     } finally {
       inFlight.current = false;
       setUploading(false);

@@ -1,29 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
-import { apiFetch, getToken, SessionExpiredError } from '../api.js';
+import { api, isSessionExpired } from '../api.js';
 import AppNav from '../components/AppNav.jsx';
 import ImageUpload from '../components/ImageUpload.jsx';
 
+// ProtectedRoute (App.jsx) keeps logged-out visitors away.
 export default function Items() {
-  if (!getToken()) return <Navigate to="/login" replace />;
-  return <ItemList />;
-}
-
-function ItemList() {
   // One of: loading | error (message) | success (items)
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch('/api/items', { signal: controller.signal })
-      .then(async (res) => {
-        const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.message ?? `Server responded ${res.status}`);
-        setState({ status: 'success', items: body });
-      })
+    api('/api/items', { signal: controller.signal })
+      .then((items) => setState({ status: 'success', items }))
       .catch((err) => {
-        if (err.name === 'AbortError' || err instanceof SessionExpiredError) return;
+        if (err.name === 'AbortError' || isSessionExpired(err)) return;
         setState({ status: 'error', message: err.message });
       });
     return () => controller.abort();
@@ -100,17 +91,11 @@ function NewItemForm({ onCreated }) {
     setSaving(true);
     setError(null);
     try {
-      const res = await apiFetch('/api/items', { method: 'POST', body: JSON.stringify({ name: name.trim() }) });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        setError(body?.message ?? `Couldn't add the item (${res.status}).`);
-        return;
-      }
-      onCreated(body);
+      onCreated(await api('/api/items', { method: 'POST', body: { name: name.trim() } }));
       setName('');
     } catch (err) {
-      if (err instanceof SessionExpiredError) return;
-      setError("Couldn't reach the server. Is it running?");
+      if (isSessionExpired(err)) return;
+      setError(err.message);
     } finally {
       inFlight.current = false;
       setSaving(false);

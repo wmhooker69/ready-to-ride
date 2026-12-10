@@ -11,7 +11,13 @@ A React frontend for [first-server](https://github.com/wmhooker69/first-server):
 - **Tasks** (`/tasks`): your tasks only, with loading, error and data states.
 - **Weather**: type a city to get the temperature and description. It calls the server's `/api/weather` route, which holds the OpenWeatherMap key, so the key never reaches the browser.
 
-All requests go through `apiFetch` in `src/api.js`, which adds the API's base URL and the login token, sets `Content-Type: application/json` for JSON bodies, and sends you back to the login page when a session expires (401).
+### How it's put together
+
+- **`src/api.js`**: every request goes through `api(path, { method, body })`. It uses `VITE_API_URL`, adds `Authorization: Bearer <token>` from `localStorage`, sends plain objects as JSON, and resolves to the parsed reply. Any failure throws an `ApiError` whose `message` is always a plain sentence for the rider (the server's `{ message }` for 4xx, a generic sentence for 5xx and network failures), never an object. A 401 on a logged-in request clears the token and logs the rider out.
+- **`src/auth/AuthContext.jsx`**: `<AuthProvider>` holds who is logged in; `useAuth()` gives `user`, `isLoggedIn`, `login(email, password)`, `signup({ displayName, email, password })` and `logout()`. The session survives a reload and ends when the token expires.
+- **`src/auth/ProtectedRoute.jsx`**: wraps every logged-in page. Without a token it sends you to `/login`, and logging in brings you back to the page you were going to (unless you logged out on purpose).
+
+Run the unit tests for `api.js` with `npm test`.
 
 ## Run it
 

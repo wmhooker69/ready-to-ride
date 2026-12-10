@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { apiFetch } from '../api.js';
+import { api } from '../api.js';
 
 // Small weather lookup. Talks only to our own server's GET /api/weather,
 // which calls OpenWeatherMap with the key kept in the server's .env, so the
@@ -21,16 +21,12 @@ export default function Weather() {
     try {
       // URLSearchParams encodes spaces, commas and accents, e.g. "São Paulo".
       // auth: false because the route is public: no token needed.
-      const res = await apiFetch(`/api/weather?${new URLSearchParams({ city: query })}`, { auth: false });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) {
-        // Our server's messages: 400 no city, 404 unknown city, 502 service down.
-        setState({ status: 'error', message: body?.message ?? `Weather lookup failed (${res.status}).` });
-        return;
-      }
-      setState({ status: 'success', weather: body });
-    } catch {
-      setState({ status: 'error', message: "Couldn't reach the server. Is it running?" });
+      const weather = await api(`/api/weather?${new URLSearchParams({ city: query })}`, { auth: false });
+      setState({ status: 'success', weather });
+    } catch (err) {
+      // 400 no city, 404 unknown city, 502 weather service down: api() turns
+      // each into a sentence to show.
+      setState({ status: 'error', message: err.message });
     }
   }
 

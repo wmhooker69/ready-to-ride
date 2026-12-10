@@ -1,22 +1,18 @@
-import { NavLink, useNavigate } from 'react-router-dom';
-import { clearToken } from '../api.js';
+import { NavLink } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth.js';
 
 // The menu at the top of every logged-in page. NavLink marks the current
-// page with aria-current="page" (and the "active" class).
+// page with aria-current="page" (and the "active" class). Logging out ends
+// the session; ProtectedRoute then sends the rider to /login.
 export default function AppNav() {
-  const navigate = useNavigate();
-
-  function logOut() {
-    clearToken();
-    navigate('/login', { replace: true });
-  }
+  const { logout } = useAuth();
 
   return (
     <nav className="row gap app-nav" aria-label="Main">
       <NavLink to="/bikes">Bikes</NavLink>
       <NavLink to="/tasks">Tasks</NavLink>
       <NavLink to="/items">Items</NavLink>
-      <button type="button" className="quiet" onClick={logOut}>Log out</button>
+      <button type="button" className="quiet" onClick={logout}>Log out</button>
     </nav>
   );
 }
