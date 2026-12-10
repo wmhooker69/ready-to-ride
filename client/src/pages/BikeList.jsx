@@ -4,9 +4,13 @@ import { api, isSessionExpired } from '../api.js';
 import { bikeTitle, formatMiles, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
 
-// GET /api/bikes: the logged-in rider's garage. ProtectedRoute (App.jsx)
-// keeps logged-out visitors away.
-export default function Bikes() {
+// /bikes: the logged-in rider's garage. GET /api/bikes for the list, and
+// DELETE /api/bikes/:id (after a confirm) from each row. ProtectedRoute
+// (App.jsx) keeps logged-out visitors away.
+//
+// Every state is covered: loading, a friendly error with "Try again", an
+// empty garage with a button to add the first bike, and the list.
+export default function BikeList() {
   const location = useLocation();
   // One of: loading | error (message) | success (bikes)
   const [state, setState] = useState({ status: 'loading' });
@@ -44,7 +48,9 @@ export default function Bikes() {
 
       {notice && <p className="success" role="status">{notice}</p>}
 
-      <p><Link className="button" to="/bikes/new">Add a bike</Link></p>
+      {state.status === 'success' && state.bikes.length > 0 && (
+        <p><Link className="button" to="/bikes/new">Add a bike</Link></p>
+      )}
 
       {state.status === 'loading' && <p aria-busy="true">Loading bikes…</p>}
 
@@ -57,7 +63,11 @@ export default function Bikes() {
 
       {state.status === 'success' &&
         (state.bikes.length === 0 ? (
-          <p className="muted">No bikes yet. Add your motorcycle, Spyder, Slingshot or trike to get started.</p>
+          <div className="empty-state">
+            <h2>Your garage is empty</h2>
+            <p className="muted">Add your motorcycle, Spyder, Slingshot or trike to start tracking it.</p>
+            <Link className="button" to="/bikes/new">Add your first bike</Link>
+          </div>
         ) : (
           <ul className="items bikes">
             {state.bikes.map((bike) => (

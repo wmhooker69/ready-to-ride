@@ -1,126 +1,236 @@
+/*
+ * Mobile-first: the rules at the top are for phones (one column, full-width
+ * card). The single @media (min-width: 700px) block at the bottom adds the
+ * wider layouts: two-column form rows and a two-column bike list.
+ *
+ * Two rules hold everywhere:
+ *   - Anything you tap (buttons, links that act like buttons, menu links,
+ *     inputs) is at least 44px tall: Apple's and Google's minimum for a
+ *     finger.
+ *   - Inputs use a 16px font. Below 16px, iPhones zoom the page in when a
+ *     field is tapped.
+ */
+
 :root {
+  --tap: 44px;
+  --blue: #2f6feb;
+  --red: #c62828;
+  --green: #1b7f3b;
+  --text: #1f2328;
+  --muted: #6b7280;
+  --line: #e3e6ea;
+  --field-line: #c9ced6;
+  --page: #f4f5f7;
   font-family: system-ui, -apple-system, sans-serif;
-  color: #1f2328;
-  background: #f4f5f7;
+  color: var(--text);
+  background: var(--page);
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
 }
+
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: start center;
-  padding-top: 10vh;
+  padding: 12px;
 }
 
-.card {
-  width: min(420px, 90vw);
+/* ---- Card: full width on phones ------------------------------------------ */
+
+.card,
+.card.wide {
+  width: 100%;
+  margin: 0 auto;
   background: #fff;
   border-radius: 12px;
-  padding: 28px;
+  padding: 20px 16px;
   box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
 }
 
-h1 { margin: 0 0 20px; font-size: 1.5rem; }
+h1 { margin: 0; font-size: 1.4rem; }
+h2 { font-size: 1.1rem; }
+
+/* Title above the menu on phones. */
+header.row {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 16px;
+}
+
+/* ---- Forms ---------------------------------------------------------------- */
 
 form { display: grid; gap: 14px; }
 
 label { display: grid; gap: 6px; font-weight: 600; font-size: 0.9rem; }
 
-input {
+input,
+select,
+textarea {
   font: inherit;
+  font-size: 16px; /* no zoom-on-focus on iPhone */
+  min-height: var(--tap);
+  width: 100%;
   padding: 10px 12px;
-  border: 1px solid #c9ced6;
+  border: 1px solid var(--field-line);
   border-radius: 8px;
+  background: #fff;
+  color: inherit;
 }
-input:focus { outline: 2px solid #2f6feb; outline-offset: 1px; }
+input:focus,
+select:focus,
+textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+input:disabled { background: var(--page); }
 
-button {
+/* One column on phones; two side by side from 700px (see the bottom). */
+.form-row { display: grid; grid-template-columns: 1fr; gap: 14px; }
+
+.field-error { font-weight: 400; font-size: 0.85rem; }
+
+/* Cancel / Save: full-width and stacked on phones, Save on top. */
+.actions { display: flex; flex-direction: column-reverse; gap: 8px; }
+.actions button { width: 100%; }
+
+/* ---- Buttons and button-like links ------------------------------------- */
+
+button,
+a.button {
   font: inherit;
   font-weight: 600;
+  min-height: var(--tap);
   padding: 10px 16px;
   border: 0;
   border-radius: 8px;
-  background: #2f6feb;
+  background: var(--blue);
   color: #fff;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 button:disabled { opacity: 0.6; cursor: wait; }
-button.quiet { background: transparent; color: #2f6feb; padding: 6px 8px; }
+button.quiet { background: transparent; color: var(--blue); padding: 10px 8px; }
+button.danger { color: var(--red); }
+button:focus-visible,
+a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
-.error { color: #c62828; margin: 0; }
-.muted { color: #6b7280; font-size: 0.85rem; }
+a { color: var(--blue); }
+
+/* ---- Menu ----------------------------------------------------------------- */
+
+.app-nav { flex-wrap: wrap; gap: 0 4px; margin-left: -8px; }
+.app-nav a {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+}
+.app-nav a.active { font-weight: 700; text-decoration: none; }
+
+/* ---- Messages --------------------------------------------------------------- */
+
+.error { color: var(--red); margin: 0; }
+.muted { color: var(--muted); font-size: 0.85rem; }
+.success { color: var(--green); margin: 0 0 14px; }
+.switch { margin: 18px 0 0; text-align: center; }
+.switch a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+/* Error + "Try again" */
+[role="alert"] > button { margin-top: 10px; }
+
+/* Nothing here yet: a heading, a line, and a button to start. */
+.empty-state {
+  text-align: center;
+  padding: 28px 12px;
+  border: 1px dashed var(--field-line);
+  border-radius: 10px;
+}
+.empty-state h2 { margin: 0 0 6px; }
+.empty-state p { margin: 0 0 16px; }
+
+/* ---- Layout helpers --------------------------------------------------------- */
 
 .row { display: flex; justify-content: space-between; align-items: center; }
-.row h1 { margin: 0; }
-
-.tasks { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 8px; }
-.tasks li {
-  display: flex;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border: 1px solid #e3e6ea;
-  border-radius: 8px;
-}
-.tasks li.done span:first-child { text-decoration: line-through; color: #6b7280; }
-
-.field-error { font-weight: 400; font-size: 0.85rem; }
-.success { color: #1b7f3b; margin: 0 0 14px; }
-.switch { margin: 18px 0 0; text-align: center; }
-a { color: #2f6feb; }
-
-.weather { margin-top: 28px; padding-top: 20px; border-top: 1px solid #e3e6ea; }
-.weather h2 { margin: 0 0 12px; font-size: 1.1rem; }
-.weather-form { display: flex; gap: 8px; }
-.weather-form input { flex: 1; min-width: 0; }
-.weather-result { min-height: 1.5em; margin-top: 12px; }
-.weather-result p { margin: 0; }
+.row.gap { gap: 12px; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap;
 }
 
-.card.wide { width: min(640px, 92vw); }
-.row.gap { gap: 12px; }
-.new-item { margin-top: 20px; flex-wrap: wrap; }
-.new-item .error { flex-basis: 100%; }
+/* ---- Lists: tasks, items, bikes ------------------------------------------ */
 
-.items { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 12px; }
-.item { display: flex; gap: 16px; padding: 12px; border: 1px solid #e3e6ea; border-radius: 10px; }
+.tasks { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 8px; }
+.tasks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tasks li.done span:first-child { text-decoration: line-through; color: var(--muted); }
+
+.items { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.item { display: flex; gap: 16px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
 .item h2 { margin: 0 0 8px; font-size: 1.05rem; }
 .item-body { flex: 1; min-width: 0; }
-.thumb { width: 96px; height: 96px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #f4f5f7; }
-.thumb.empty { display: grid; place-items: center; color: #6b7280; font-size: 0.8rem; }
+.thumb { width: 80px; height: 80px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--page); }
+.thumb.empty { display: grid; place-items: center; color: var(--muted); font-size: 0.8rem; }
+
+/* A bike: details on top, Edit and Delete as a full-width pair below. */
+.bike { flex-direction: column; gap: 10px; }
+.bike .muted { margin: 0 0 4px; overflow-wrap: anywhere; }
+.bike-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bike-actions a,
+.bike-actions button {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ---- Weather, new item, image upload -------------------------------------- */
+
+.weather { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+.weather h2 { margin: 0 0 12px; }
+.weather-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.weather-form input { flex: 1 1 180px; min-width: 0; width: auto; }
+.weather-result { min-height: 1.5em; margin-top: 12px; }
+.weather-result p { margin: 0; }
+
+.new-item { margin-top: 20px; }
+.new-item .error { flex-basis: 100%; }
 
 .upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.upload input[type="file"] { padding: 6px; font-size: 0.85rem; max-width: 100%; }
+.upload input[type="file"] { padding: 8px; font-size: 16px; width: auto; max-width: 100%; }
 .upload .preview { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
 .upload .error { flex-basis: 100%; font-size: 0.85rem; }
 
-/* Bike screens */
-select {
-  font: inherit;
-  padding: 10px 12px;
-  border: 1px solid #c9ced6;
-  border-radius: 8px;
-  background: #fff;
-}
-select:focus { outline: 2px solid #2f6feb; outline-offset: 1px; }
+/* ---- 700px and up: tablets and desktops ------------------------------------ */
 
-a.button {
-  display: inline-block;
-  font-weight: 600;
-  padding: 10px 16px;
-  border-radius: 8px;
-  background: #2f6feb;
-  color: #fff;
-  text-decoration: none;
+@media (min-width: 700px) {
+  body { padding: 8vh 24px 24px; }
+
+  .card { max-width: 440px; padding: 28px; }
+  .card.wide { max-width: 860px; }
+
+  header.row { flex-wrap: nowrap; margin-bottom: 20px; }
+  h1 { font-size: 1.5rem; }
+
+  /* Two columns */
+  .form-row { grid-template-columns: 1fr 1fr; }
+  .items.bikes { grid-template-columns: 1fr 1fr; }
+
+  /* Cancel / Save side by side on the right. */
+  .actions { flex-direction: row; justify-content: flex-end; }
+  .actions button { width: auto; }
+
+  .thumb { width: 96px; height: 96px; }
 }
-.app-nav a.active { font-weight: 700; text-decoration: none; }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-@media (max-width: 480px) { .form-row { grid-template-columns: 1fr; } }
-.actions { justify-content: flex-end; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.02em; }
-.bike .muted { margin: 0 0 4px; }
-.bike-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-button.danger { color: #c62828; }
-header.row { margin-bottom: 16px; }

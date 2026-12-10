@@ -19,6 +19,12 @@ A React frontend for [first-server](https://github.com/wmhooker69/first-server):
 
 Run the unit tests for `api.js` with `npm test`.
 
+### Screens and layout
+
+Every screen that loads data shows a loading line, a friendly error with **Try again**, and an empty state with a button to get started (the garage says "Your garage is empty" with **Add your first bike**). Errors are always the sentence from `api.js`, never a raw object.
+
+`src/index.css` is mobile-first: one column on phones, every tap target at least 44px tall, and 16px inputs (smaller makes iPhones zoom in). From 700px wide, form rows and the bike list switch to two columns.
+
 ## Run it
 
 You need Node 20.19+ or 22.12+ and first-server running on port 4000.

@@ -42,7 +42,7 @@ export default function Items() {
 
       {state.status === 'error' && (
         <div role="alert">
-          <p className="error">Couldn&apos;t load items ({state.message}).</p>
+          <p className="error">Couldn&apos;t load your items. {state.message}</p>
           <button type="button" onClick={() => { setState({ status: 'loading' }); setAttempt((n) => n + 1); }}>
             Try again
           </button>

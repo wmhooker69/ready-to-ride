@@ -43,7 +43,7 @@ export default function Tasks() {
       {/* 2. Error */}
       {state.status === 'error' && (
         <div role="alert">
-          <p className="error">Couldn&apos;t load tasks ({state.message}).</p>
+          <p className="error">Couldn&apos;t load your tasks. {state.message}</p>
           <button type="button" onClick={retry}>
             Try again
           </button>
