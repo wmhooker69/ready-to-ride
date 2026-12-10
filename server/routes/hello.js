@@ -16,7 +16,7 @@ router.put('/', requireAuth, (req, res) => {
   const newMessage = req.body?.message;
 
   if (typeof newMessage !== 'string' || newMessage.trim() === '') {
-    return res.status(400).json({ error: 'Message is required and must be text that is not blank' });
+    return res.status(400).json({ message: 'Message is required and must be text that is not blank' });
   }
 
   message = newMessage;

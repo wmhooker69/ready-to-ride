@@ -35,7 +35,7 @@ function respondWithFallback(res, key, status, message) {
   if (cached && Date.now() - cached.savedAt.getTime() <= CACHE_MAX_AGE_MS) {
     return res.json({ ...cached.weather, stale: true, updatedAt: cached.savedAt.toISOString() });
   }
-  return res.status(status).json({ error: message });
+  return res.status(status).json({ message: message });
 }
 
 // GET /api/weather?city=London
@@ -46,7 +46,7 @@ router.get('/', async (req, res, next) => {
 
   // ?city=a&city=b arrives as an array, so check it's a single, non-blank string.
   if (typeof city !== 'string' || city.trim() === '') {
-    return res.status(400).json({ error: 'City is required, for example /api/weather?city=London' });
+    return res.status(400).json({ message: 'City is required, for example /api/weather?city=London' });
   }
 
   // Without a key every lookup would fail: a server setup problem, so it goes
@@ -75,7 +75,7 @@ router.get('/', async (req, res, next) => {
     // Not a failure of their service: the city really doesn't exist, so no
     // cached fallback.
     if (upstream.status === 404) {
-      return res.status(404).json({ error: `No weather found for "${city.trim()}". Check the spelling.` });
+      return res.status(404).json({ message: `No weather found for "${city.trim()}". Check the spelling.` });
     }
     if (!upstream.ok) {
       // 401 = bad key, 429 = over the free plan's limit, 5xx = their outage.

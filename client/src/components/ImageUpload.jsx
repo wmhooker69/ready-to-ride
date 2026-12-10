@@ -62,7 +62,7 @@ export default function ImageUpload({ itemId, onUploaded }) {
       const body = await res.json().catch(() => null);
       if (!res.ok) {
         // 400 bad file, 403 not yours, 404 gone, 413 too big: the server's words.
-        setError(body?.error ?? `Upload failed (${res.status}).`);
+        setError(body?.message ?? `Upload failed (${res.status}).`);
         return;
       }
 

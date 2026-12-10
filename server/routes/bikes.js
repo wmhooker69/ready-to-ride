@@ -110,7 +110,7 @@ function validateBike(body, { partial = false } = {}) {
 // gets a clear 400 instead of a database cast error.
 router.param('id', (req, res, next, id) => {
   if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({ error: 'Bike id is not valid' });
+    return res.status(400).json({ message: 'Bike id is not valid' });
   }
   next();
 });
@@ -119,9 +119,9 @@ router.param('id', (req, res, next, id) => {
 // else's bike gets the same 404 as a missing one, so the API never confirms
 // that another rider's bike exists. Sends the 404 and returns null if absent.
 async function findOwnBike(req, res) {
-  const bike = await Bike.findOne({ _id: req.params.id, owner: req.user.sub });
+  const bike = await Bike.findOne({ _id: req.params.id, owner: req.userId });
   if (!bike) {
-    res.status(404).json({ error: 'Bike not found' });
+    res.status(404).json({ message: 'Bike not found' });
     return null;
   }
   return bike;
@@ -131,7 +131,7 @@ async function findOwnBike(req, res) {
 // The logged-in user's bikes, newest first. _id breaks ties so the order is
 // the same on every request.
 router.get('/', async (req, res) => {
-  const bikes = await Bike.find({ owner: req.user.sub }).sort('-createdAt _id');
+  const bikes = await Bike.find({ owner: req.userId }).sort('-createdAt _id');
   res.json(bikes);
 });
 
@@ -146,14 +146,14 @@ router.get('/:id', async (req, res) => {
 // "odometer" optional.
 router.post('/', async (req, res) => {
   const { error, data } = validateBike(req.body);
-  if (error) return res.status(400).json({ error });
+  if (error) return res.status(400).json({ message: error });
 
-  // A token can outlive its account (it stays valid for up to an hour).
-  if (!(await User.exists({ _id: req.user.sub }))) {
-    return res.status(401).json({ error: 'Your account no longer exists. Please sign up again.' });
+  // A token can outlive its account (it stays valid for up to 7 days).
+  if (!(await User.exists({ _id: req.userId }))) {
+    return res.status(401).json({ message: 'Your account no longer exists. Please sign up again.' });
   }
 
-  const bike = await Bike.create({ ...data, owner: req.user.sub });
+  const bike = await Bike.create({ ...data, owner: req.userId });
   res.status(201).json(bike);
 });
 
@@ -164,7 +164,7 @@ router.put('/:id', async (req, res) => {
   if (!bike) return;
 
   const { error, data } = validateBike(req.body, { partial: true });
-  if (error) return res.status(400).json({ error });
+  if (error) return res.status(400).json({ message: error });
 
   // save() runs the schema's rules too and updates updatedAt.
   bike.set(data);

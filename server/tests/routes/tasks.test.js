@@ -41,8 +41,8 @@ const PASSWORD = 'correct-horse-battery';
 // Signs a user up through the real route, logs them in, and returns
 // { id, token } for sending as "Authorization: Bearer <token>".
 async function signUpAndLogIn(email, name = 'Test User') {
-  await request(app).post('/signup').send({ email, password: PASSWORD, displayName: name }).expect(201);
-  const res = await request(app).post('/login').send({ email, password: PASSWORD }).expect(200);
+  await request(app).post('/api/auth/signup').send({ email, password: PASSWORD, displayName: name }).expect(201);
+  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD }).expect(200);
   return { id: res.body.user.id, token: res.body.token };
 }
 
@@ -87,7 +87,7 @@ describe('POST /tasks', () => {
     const res = await request(app).post('/tasks').set(auth()).send({ description: 'No title here' });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Title is required');
+    expect(res.body.message).toBe('Title is required');
     expect(await Task.countDocuments()).toBe(0);
   });
 });

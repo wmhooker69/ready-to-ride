@@ -91,11 +91,11 @@ function validateTask(body, { partial = false } = {}) {
 async function findOwnedTask(req, res, action) {
   const task = await Task.findById(req.params.id);
   if (!task) {
-    res.status(404).json({ error: 'Task not found' });
+    res.status(404).json({ message: 'Task not found' });
     return null;
   }
-  if (task.userId?.toString() !== req.user.sub) {
-    res.status(403).json({ error: `You do not have permission to ${action} this task.` });
+  if (task.userId?.toString() !== req.userId) {
+    res.status(403).json({ message: `You do not have permission to ${action} this task.` });
     return null;
   }
   return task;
@@ -105,7 +105,7 @@ async function findOwnedTask(req, res, action) {
 // so /tasks/abc gets a clear 400 instead of a database cast error.
 router.param('id', (req, res, next, id) => {
   if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({ error: 'Task id is not valid' });
+    return res.status(400).json({ message: 'Task id is not valid' });
   }
   next();
 });
@@ -118,10 +118,10 @@ router.get('/', requireAuth, async (req, res) => {
   // real booleans. Anything else is rejected rather than guessed at.
   // Only ever the logged-in user's own tasks. The id comes from the verified
   // token, so the caller can't ask for anyone else's.
-  const filter = { userId: req.user.sub };
+  const filter = { userId: req.userId };
   if (req.query.done !== undefined) {
     if (req.query.done !== 'true' && req.query.done !== 'false') {
-      return res.status(400).json({ error: 'The done filter must be true or false, for example /tasks?done=true' });
+      return res.status(400).json({ message: 'The done filter must be true or false, for example /tasks?done=true' });
     }
     filter.done = req.query.done === 'true';
   }
@@ -129,7 +129,7 @@ router.get('/', requireAuth, async (req, res) => {
   // The old ?userId= filter would now let a caller ask for someone else's
   // tasks, so it is refused rather than silently ignored.
   if (req.query.userId !== undefined) {
-    return res.status(400).json({ error: 'The task list only shows your own tasks, so a userId filter is not accepted.' });
+    return res.status(400).json({ message: 'The task list only shows your own tasks, so a userId filter is not accepted.' });
   }
 
   // Sort from the query string, e.g. /tasks?sort=title or ?sort=-createdAt
@@ -139,7 +139,7 @@ router.get('/', requireAuth, async (req, res) => {
   const sort = req.query.sort ?? '-createdAt';
   if (typeof sort !== 'string' || !SORT_FIELDS.includes(sort.replace(/^-/, ''))) {
     return res.status(400).json({
-      error: `Sort must be one of ${SORT_FIELDS.join(', ')}, optionally starting with - for descending, for example /tasks?sort=-createdAt`,
+      message: `Sort must be one of ${SORT_FIELDS.join(', ')}, optionally starting with - for descending, for example /tasks?sort=-createdAt`,
     });
   }
 
@@ -179,19 +179,19 @@ router.post('/', requireAuth, async (req, res) => {
   // The owner comes from the verified token, never from the request, so
   // nobody can create a task in someone else's name.
   if (req.body && typeof req.body === 'object' && 'userId' in req.body) {
-    return res.status(400).json({ error: 'Do not send userId when creating a task. The task is saved under the account you are logged in as.' });
+    return res.status(400).json({ message: 'Do not send userId when creating a task. The task is saved under the account you are logged in as.' });
   }
 
   // Validate before touching the database; only checked fields are saved.
   const { error, data } = validateTask(req.body);
-  if (error) return res.status(400).json({ error });
+  if (error) return res.status(400).json({ message: error });
 
-  // The token can outlive the account (it stays valid for up to an hour).
-  if (!(await User.exists({ _id: req.user.sub }))) {
-    return res.status(401).json({ error: 'Your account no longer exists. Please sign up again.' });
+  // The token can outlive the account (it stays valid for up to 7 days).
+  if (!(await User.exists({ _id: req.userId }))) {
+    return res.status(401).json({ message: 'Your account no longer exists. Please sign up again.' });
   }
 
-  const task = await Task.create({ ...data, userId: req.user.sub });
+  const task = await Task.create({ ...data, userId: req.userId });
   res.status(201).json(task);
 });
 
@@ -205,12 +205,12 @@ router.put('/:id', requireAuth, async (req, res) => {
   // The owner can't be changed, or a task could be pushed onto someone
   // else's list.
   if (req.body && typeof req.body === 'object' && 'userId' in req.body) {
-    return res.status(400).json({ error: 'A task\'s owner cannot be changed, so do not send userId.' });
+    return res.status(400).json({ message: 'A task\'s owner cannot be changed, so do not send userId.' });
   }
 
   // Same rules as create, but every field is optional.
   const { error, data } = validateTask(req.body, { partial: true });
-  if (error) return res.status(400).json({ error });
+  if (error) return res.status(400).json({ message: error });
 
   // save() runs the schema's rules (maxlength, enum) and updates updatedAt.
   task.set(data);

@@ -23,7 +23,7 @@ export default function Login() {
     setError(null);
 
     try {
-      const res = await apiFetch('/login', {
+      const res = await apiFetch('/api/auth/login', {
         auth: false, // a 401 here means wrong password, not an expired session
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -45,7 +45,7 @@ export default function Login() {
       }
 
       // Anything else: 400 (missing fields), 429 (too many attempts), 500...
-      setError(body?.error ?? `Login failed (${res.status}). Please try again.`);
+      setError(body?.message ?? `Login failed (${res.status}). Please try again.`);
     } catch {
       setError("Couldn't reach the server. Is it running on " + API_URL + '?');
     } finally {

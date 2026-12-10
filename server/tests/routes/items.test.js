@@ -39,8 +39,8 @@ afterAll(async () => {
 const PASSWORD = 'correct-horse-battery';
 
 async function signUpAndLogIn(email) {
-  await request(app).post('/signup').send({ email, password: PASSWORD, displayName: 'Test User' }).expect(201);
-  const res = await request(app).post('/login').send({ email, password: PASSWORD }).expect(200);
+  await request(app).post('/api/auth/signup').send({ email, password: PASSWORD, displayName: 'Test User' }).expect(201);
+  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD }).expect(200);
   return { id: res.body.user.id, token: res.body.token };
 }
 
@@ -82,20 +82,20 @@ describe('POST /api/items/:id/image', () => {
   test('400 when no file is sent', async () => {
     const res = await upload().field('note', 'no file here');
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/No file sent/);
+    expect(res.body.message).toMatch(/No file sent/);
   });
 
   test('400 when the file is under a different field name', async () => {
     const res = await upload().attach('photo', PNG, { filename: 'photo.png', contentType: 'image/png' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Unexpected file field "photo". Send the file in the field named "image".');
-    expect(res.body.error).toMatch(/"image"/);
+    expect(res.body.message).toBe('Unexpected file field "photo". Send the file in the field named "image".');
+    expect(res.body.message).toMatch(/"image"/);
   });
 
   test('400 for a type that is not an allowed image', async () => {
     const res = await upload().attach('image', Buffer.from('hello'), { filename: 'notes.txt', contentType: 'text/plain' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Only image/jpeg, image/png, image/webp, image/gif images are allowed (got text/plain).');
+    expect(res.body.message).toBe('Only image/jpeg, image/png, image/webp, image/gif images are allowed (got text/plain).');
     expect(await filesSaved()).toHaveLength(0);
   });
 
@@ -110,7 +110,7 @@ describe('POST /api/items/:id/image', () => {
     const big = Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]);
     const res = await upload().attach('image', big, { filename: 'big.png', contentType: 'image/png' });
     expect(res.status).toBe(413);
-    expect(res.body.error).toBe('File is too large. The limit is 5 MB.');
+    expect(res.body.message).toBe('File is too large. The limit is 5 MB.');
     expect(await filesSaved()).toHaveLength(0);
   });
 

@@ -84,7 +84,7 @@ describe('User model', () => {
     const user = await User.create(await validUser());
 
     expect(user.passwordHash).not.toBe(PASSWORD);
-    expect(user.passwordHash).toMatch(/^\$2[aby]\$10\$/); // bcrypt, cost factor 10
+    expect(user.passwordHash).toMatch(/^\$2[aby]\$12\$/); // bcrypt, cost factor 12
     expect(await user.checkPassword(PASSWORD)).toBe(true);
     expect(await user.checkPassword('wrong-password')).toBe(false);
   });

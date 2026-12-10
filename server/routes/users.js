@@ -36,7 +36,7 @@ function validateUser(body) {
 
 router.param('id', (req, res, next, id) => {
   if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({ error: 'User id is not valid' });
+    return res.status(400).json({ message: 'User id is not valid' });
   }
   next();
 });
@@ -50,17 +50,17 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.get('/:id', requireAuth, async (req, res) => {
   const user = await User.findById(req.params.id).select('-passwordHash');
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!user) return res.status(404).json({ message: 'User not found' });
   res.json(user);
 });
 
 // Creating and deleting users changes data, so both need a login token.
 router.post('/', requireAuth, async (req, res) => {
   const { error, data } = validateUser(req.body);
-  if (error) return res.status(400).json({ error });
+  if (error) return res.status(400).json({ message: error });
 
   if (await User.exists({ email: data.email })) {
-    return res.status(409).json({ error: 'A user with that email already exists' });
+    return res.status(409).json({ message: 'A user with that email already exists' });
   }
 
   const user = await User.create(data);
@@ -71,7 +71,7 @@ router.post('/', requireAuth, async (req, res) => {
 // alone, so their userId becomes a dangling reference (populate returns null).
 router.delete('/:id', requireAuth, async (req, res) => {
   const user = await User.findByIdAndDelete(req.params.id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!user) return res.status(404).json({ message: 'User not found' });
   res.json({ message: 'User deleted', id: user._id });
 });
 

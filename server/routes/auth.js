@@ -2,129 +2,141 @@ import 'dotenv/config';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import User, { EMAIL_PATTERN, DISPLAY_NAME_MAX } from '../models/User.js';
+import { body, matchedData } from 'express-validator';
+import User, { BCRYPT_ROUNDS, DISPLAY_NAME_MAX } from '../models/User.js';
 import { loginLimiter, signupLimiter } from '../middleware/rateLimit.js';
+import { validate } from '../middleware/validate.js';
+import { HttpError } from '../utils/httpError.js';
 
-// Account routes. Mounted at the root in app.js, so '/signup' here is POST /signup.
+// Account routes. Mounted at /api/auth in app.js:
+//   POST /api/auth/signup   POST /api/auth/login
+// Both answer { token, user }. Send the token on later requests as
+//   Authorization: Bearer <token>
 const router = express.Router();
 
-// SIGNUP - POST /signup
-// Creates an account. Only email, password, and displayName are read; anything else
-// in the body (role, _id, ...) is ignored, so nobody can sign up as an admin.
-router.post('/signup', signupLimiter, async (req, res) => {
-  try {
-    const { email, password, displayName } = req.body ?? {};
+// How long a login lasts before the rider has to log in again.
+export const TOKEN_LIFETIME = '7d';
 
-    if (email === undefined || email === null || email === '') {
-      return res.status(400).json({ error: 'Email is required' });
-    }
-    if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
-      return res.status(400).json({ error: 'Email must be a valid email address, for example ada@example.com' });
-    }
-    if (password === undefined || password === null || password === '') {
-      return res.status(400).json({ error: 'Password is required' });
-    }
-    if (typeof password !== 'string') {
-      return res.status(400).json({ error: 'Password must be text, in quotes' });
-    }
-    if (password.length < 8) {
-      return res.status(400).json({ error: `Password must be at least 8 characters long (yours has ${password.length}).` });
-    }
-    // bcrypt only uses the first 72 bytes, so anything longer would be
-    // silently ignored when checking the password. Refuse it instead.
-    if (Buffer.byteLength(password, 'utf8') > 72) {
-      return res.status(400).json({ error: 'Password must be 72 characters or fewer' });
-    }
-    if (displayName === undefined || displayName === null) {
-      return res.status(400).json({ error: 'Display name is required' });
-    }
-    if (typeof displayName !== 'string') {
-      return res.status(400).json({ error: 'Display name must be text' });
-    }
-    if (displayName.trim() === '') {
-      return res.status(400).json({ error: 'Display name cannot be blank' });
-    }
-    if (displayName.trim().length > DISPLAY_NAME_MAX) {
-      return res.status(400).json({ error: `Display name must be ${DISPLAY_NAME_MAX} characters or fewer` });
-    }
+// ---- Validation rules (express-validator) ---------------------------------
+// Each rule stops at its first failure (.bail()), so the caller gets one
+// clear message per field. middleware/validate.js turns the first failure
+// into 400 { message }.
 
-    // Match the model, which stores emails trimmed and lowercased.
-    const normalizedEmail = email.trim().toLowerCase();
-    if (await User.exists({ email: normalizedEmail })) {
-      return res.status(409).json({ error: 'Email already registered.' });
-    }
+// Email: required, text (this also blocks query tricks such as
+// { "$ne": "" }), a real email address; stored trimmed and lowercase.
+const emailRule = () =>
+  body('email')
+    .exists({ values: 'falsy' }).withMessage('Email is required').bail()
+    .isString().withMessage('Email must be text').bail()
+    .trim()
+    .isEmail().withMessage('Email must be a valid email address, for example ada@example.com').bail()
+    .toLowerCase();
 
-    // Only the bcrypt hash is stored, never the password itself.
-    const passwordHash = await User.hashPassword(password);
-    const user = await User.create({ email: normalizedEmail, passwordHash, displayName: displayName.trim() });
+// Password at signup: 8+ characters, and at most 72 bytes because bcrypt
+// ignores anything past that, which would let a different password match.
+// Never trimmed: spaces are part of a password.
+const newPasswordRule = () =>
+  body('password')
+    .exists({ values: 'falsy' }).withMessage('Password is required').bail()
+    .isString().withMessage('Password must be text, in quotes').bail()
+    .isLength({ min: 8 }).withMessage((value) => `Password must be at least 8 characters long (yours has ${value.length}).`).bail()
+    .custom((value) => Buffer.byteLength(value, 'utf8') <= 72).withMessage('Password must be 72 characters or fewer');
 
-    // Build the response by hand, so the password hash can never slip out.
-    res.status(201).json({ id: user._id, email: user.email, displayName: user.displayName });
-  } catch (error) {
-    // Two signups with the same email at the same moment can both pass the
-    // check above; the database's unique index stops the second one here.
-    if (error.code === 11000) {
-      return res.status(409).json({ error: 'Email already registered.' });
-    }
-    // Rules checked only by the model, such as the 100-character name limit.
-    if (error.name === 'ValidationError') {
-      const messages = Object.values(error.errors).map((e) => e.message);
-      return res.status(400).json({ error: messages.join('. ') });
-    }
-    console.error(error);
-    res.status(500).json({ error: 'Something went wrong while creating your account. Please try again.' });
-  }
+// Password at login: just has to be there and be text. The length rules
+// aren't repeated, so login errors never hint at what a password looks like.
+const loginPasswordRule = () =>
+  body('password')
+    .exists({ values: 'falsy' }).withMessage('Password is required').bail()
+    .isString().withMessage('Password must be text, in quotes');
+
+const displayNameRule = () =>
+  body('displayName')
+    .exists({ values: 'null' }).withMessage('Display name is required').bail()
+    .isString().withMessage('Display name must be text').bail()
+    .trim()
+    .notEmpty().withMessage('Display name cannot be blank').bail()
+    .isLength({ max: DISPLAY_NAME_MAX }).withMessage(`Display name must be ${DISPLAY_NAME_MAX} characters or fewer`);
+
+// ---- Helpers ---------------------------------------------------------------
+
+// A login token for this user, signed with JWT_SECRET, valid for 7 days.
+// The user's id goes in the standard "sub" (subject) claim, which the auth
+// middleware reads back into req.userId.
+function signToken(user) {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is not set');
+  return jwt.sign(
+    { email: user.email, role: user.role },
+    process.env.JWT_SECRET,
+    { subject: user._id.toString(), expiresIn: TOKEN_LIFETIME, algorithm: 'HS256' }
+  );
+}
+
+// The user as the API shows it. Built by hand, so the password hash can
+// never slip out.
+const publicUser = (user) => ({
+  id: user._id,
+  email: user.email,
+  displayName: user.displayName,
+  role: user.role,
 });
+
+// ---- Routes ----------------------------------------------------------------
+
+// POST /api/auth/signup   Body: { email, password, displayName }
+// Only those three fields are read; anything else (role, _id, ...) is
+// ignored, so nobody can sign up as an admin.
+router.post(
+  '/signup',
+  signupLimiter,
+  emailRule(), newPasswordRule(), displayNameRule(),
+  validate,
+  async (req, res) => {
+    // The checked, trimmed and lowercased values, not the raw body.
+    const { email, password, displayName } = matchedData(req);
+
+    if (await User.exists({ email })) {
+      throw new HttpError(409, 'Email already registered.');
+    }
+
+    // Only the bcrypt hash (cost 12) is stored, never the password itself.
+    // Two signups racing past the check above are stopped by the unique
+    // email index; the error handler turns that into the same 409.
+    const passwordHash = await User.hashPassword(password);
+    const user = await User.create({ email, passwordHash, displayName });
+
+    res.status(201).json({ token: signToken(user), user: publicUser(user) });
+  }
+);
 
 // One message for both "no such email" and "wrong password", so a caller
 // can't use this route to find out which emails have accounts.
 const INVALID_LOGIN = 'Invalid email or password.';
 
-// A real bcrypt hash of a random value. When no user matches, we still run
-// bcrypt.compare against this, so a wrong email takes as long as a wrong
-// password and the response time doesn't give the answer away either.
-const DUMMY_HASH = bcrypt.hashSync('no-user-has-this-password', 10);
+// A real bcrypt hash (same cost as real ones) of a random value. When no
+// user matches, we still run bcrypt.compare against it, so a wrong email
+// takes as long as a wrong password and the timing gives nothing away.
+const DUMMY_HASH = bcrypt.hashSync('no-user-has-this-password', BCRYPT_ROUNDS);
 
-// LOGIN - POST /login
-// Checks email and password and, if they match, returns a token valid for 1 hour.
-router.post('/login', loginLimiter, async (req, res) => {
-  try {
-    const { email, password } = req.body ?? {};
+// POST /api/auth/login   Body: { email, password }
+router.post(
+  '/login',
+  loginLimiter,
+  emailRule(), loginPasswordRule(),
+  validate,
+  async (req, res) => {
+    const { email, password } = matchedData(req);
+    const user = await User.findOne({ email });
 
-    // Both must be text. This also blocks query tricks such as
-    // { "email": { "$ne": "" } }, which would otherwise match any user.
-    if (typeof email !== 'string' || email.trim() === '' || typeof password !== 'string' || password === '') {
-      return res.status(400).json({ error: 'Email and password are required, as text' });
-    }
-
-    // Emails are stored trimmed and lowercased, so look them up the same way.
-    const user = await User.findOne({ email: email.trim().toLowerCase() });
-
-    if (!user || !user.passwordHash) {
+    if (!user) {
       await bcrypt.compare(password, DUMMY_HASH);
-      return res.status(401).json({ error: INVALID_LOGIN });
+      throw new HttpError(401, INVALID_LOGIN);
+    }
+    if (!(await user.checkPassword(password))) {
+      throw new HttpError(401, INVALID_LOGIN);
     }
 
-    const passwordMatches = await user.checkPassword(password);
-    if (!passwordMatches) {
-      return res.status(401).json({ error: INVALID_LOGIN });
-    }
-
-    const token = jwt.sign(
-      { sub: user._id, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: '1h' }
-    );
-
-    // Build the user object by hand, so the password hash never leaves the server.
-    res.status(200).json({
-      token,
-      user: { id: user._id, email: user.email, displayName: user.displayName, role: user.role },
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Something went wrong while logging in. Please try again.' });
+    res.json({ token: signToken(user), user: publicUser(user) });
   }
-});
+);
 
 export default router;

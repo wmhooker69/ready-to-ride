@@ -13,6 +13,7 @@ import weatherRouter from './routes/weather.js';
 import itemsRouter from './routes/items.js';
 import bikesRouter from './routes/bikes.js';
 import { uploadDir } from './storage/storeFile.js';
+import { HttpError } from './utils/httpError.js';
 
 // Builds the Express app without connecting to a database or listening on a
 // port. server.js does those for real; tests import this file directly so
@@ -46,8 +47,8 @@ app.use('/tasks', tasksRouter);
 // Users routes (see routes/users.js). Tasks reference users by userId.
 app.use('/users', usersRouter);
 
-// Auth routes (see routes/auth.js): POST /signup.
-app.use(authRouter);
+// Auth routes (see routes/auth.js): POST /api/auth/signup and /api/auth/login.
+app.use('/api/auth', authRouter);
 
 // Weather routes (see routes/weather.js): GET /api/weather?city=...
 app.use('/api/weather', weatherRouter);
@@ -68,11 +69,12 @@ app.use('/uploads', express.static(uploadDir(), {
 
 // 404 catch-all: runs only if no route above matched. Must come after all
 // routes and before the error handler.
-app.use((req, res) => {
-  res.status(404).json({ error: `No endpoint matches ${req.method} ${req.path}` });
+app.use((req, res, next) => {
+  next(new HttpError(404, `No endpoint matches ${req.method} ${req.path}`));
 });
 
-// Error handler: must come after all routes (see middleware/errorHandler.js).
+// Central error handler: must come after all routes. Every error reply is
+// { message } (see middleware/errorHandler.js).
 app.use(errorHandler);
 
 export default app;

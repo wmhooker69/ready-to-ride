@@ -6,7 +6,8 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const DISPLAY_NAME_MAX = 100;
 
 // bcrypt cost factor: each +1 doubles the time to hash (and to guess).
-const BCRYPT_ROUNDS = 10;
+// 12 takes a few hundred milliseconds per hash on a typical server.
+export const BCRYPT_ROUNDS = 12;
 
 // A rider's account. Bikes, tasks and items point at a user by its _id.
 const userSchema = new mongoose.Schema(

@@ -34,7 +34,7 @@ describe('GET /api/weather', () => {
     for (const path of ['/api/weather', '/api/weather?city=', '/api/weather?city=%20%20']) {
       const res = await request(app).get(path);
       expect(res.status).toBe(400);
-      expect(res.body.error).toMatch(/City is required/);
+      expect(res.body.message).toMatch(/City is required/);
     }
     expect(calledWith).toBeUndefined();
   });
@@ -89,7 +89,7 @@ describe('GET /api/weather', () => {
     const res = await request(app).get('/api/weather?city=London');
 
     expect(res.status).toBe(504);
-    expect(res.body.error).toMatch(/took too long/);
+    expect(res.body.message).toMatch(/took too long/);
     expect(signal.aborted).toBe(true);
     expect(Date.now() - started).toBeGreaterThanOrEqual(4900);
   }, 10_000);

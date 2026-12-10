@@ -19,7 +19,7 @@ function ItemList() {
     apiFetch('/api/items', { signal: controller.signal })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.error ?? `Server responded ${res.status}`);
+        if (!res.ok) throw new Error(body?.message ?? `Server responded ${res.status}`);
         setState({ status: 'success', items: body });
       })
       .catch((err) => {
@@ -111,7 +111,7 @@ function NewItemForm({ onCreated }) {
       const res = await apiFetch('/api/items', { method: 'POST', body: JSON.stringify({ name: name.trim() }) });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(body?.error ?? `Couldn't add the item (${res.status}).`);
+        setError(body?.message ?? `Couldn't add the item (${res.status}).`);
         return;
       }
       onCreated(body);

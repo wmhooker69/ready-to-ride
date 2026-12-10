@@ -54,14 +54,28 @@ All request and response bodies are JSON. Send `Content-Type: application/json` 
 
 No login needed, so hosting platforms and uptime monitors can call it.
 
+### Errors
+
+Every error, from any route, has the same shape, sent by the central error handler (`middleware/errorHandler.js`):
+
+```json
+{ "message": "Password must be at least 8 characters long (yours has 3)." }
+```
+
+The status code says what kind of problem it is: `400` bad input, `401` not logged in, `403` not allowed, `404` not found, `409` already exists, `413` too large, `429` too many tries, `500` server problem (the details are only logged on the server).
+
 ### Accounts
 
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
-| POST | `/signup` | `{ "email", "password", "displayName" }` | `201` `{ "id", "email", "displayName" }` | `400` a missing or invalid field; `409` email already registered |
-| POST | `/login` | `{ "email", "password" }` | `200` `{ "token", "user": { "id", "email", "displayName", "role" } }` | `400`; `401` wrong email or password |
+| POST | `/api/auth/signup` | `{ "email", "password", "displayName" }` | `201` `{ "token", "user": { "id", "email", "displayName", "role" } }` | `400` a missing or invalid field; `409` email already registered; `429` |
+| POST | `/api/auth/login` | `{ "email", "password" }` | `200` `{ "token", "user": { ... } }` | `400` missing or invalid field; `401` wrong email or password; `429` |
 
-The password is never stored: the User model keeps only a bcrypt hash in `passwordHash`, and it is left out of every response. Send the token from `/login` as `Authorization: Bearer <token>`; it lasts 1 hour.
+Rules, checked with express-validator: `email` must be a real email address (stored trimmed and lowercase); `password` must be 8 to 72 characters at signup; `displayName` is required, 100 characters max. Only the first problem is reported, as `{ "message" }`.
+
+The password is never stored: the User model keeps only a bcrypt hash (cost 12) in `passwordHash`, and it is left out of every response. The token is a JWT signed with `JWT_SECRET` that lasts **7 days**. Send it on protected routes as `Authorization: Bearer <token>`; the auth middleware checks it and gives the route the user's id as `req.userId`.
+
+Each IP address can try signup and login 5 times a minute.
 
 ### Tasks
 
@@ -83,7 +97,7 @@ New task ids are generated with `Date.now()`. The server starts with three examp
 
 ### Bikes
 
-Every bike route needs a login token (`Authorization: Bearer <token>` from `POST /login`) and only ever sees the logged-in user's own bikes. Another rider's bike gets the same `404` as one that doesn't exist.
+Every bike route needs a login token (`Authorization: Bearer <token>` from `POST /api/auth/login`) and only ever sees the logged-in user's own bikes. Another rider's bike gets the same `404` as one that doesn't exist.
 
 A bike looks like:
 

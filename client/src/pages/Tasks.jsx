@@ -23,7 +23,7 @@ function TaskList({ token }) {
     apiFetch('/tasks', { signal: controller.signal })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.error ?? `Server responded ${res.status}`);
+        if (!res.ok) throw new Error(body?.message ?? `Server responded ${res.status}`);
         setState({ status: 'success', tasks: body });
       })
       .catch((err) => {

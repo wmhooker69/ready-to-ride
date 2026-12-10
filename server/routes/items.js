@@ -14,7 +14,7 @@ const NAME_MAX = 200;
 // GET /api/items
 // The logged-in user's own items, newest first.
 router.get('/', requireAuth, async (req, res) => {
-  const items = await Item.find({ userId: req.user.sub }).sort('-createdAt _id');
+  const items = await Item.find({ userId: req.userId }).sort('-createdAt _id');
   res.json(items);
 });
 
@@ -24,25 +24,25 @@ router.get('/', requireAuth, async (req, res) => {
 router.post('/', requireAuth, async (req, res) => {
   const body = req.body;
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return res.status(400).json({ error: 'Send a JSON object, for example { "name": "Lamp" }' });
+    return res.status(400).json({ message: 'Send a JSON object, for example { "name": "Lamp" }' });
   }
 
   const unknown = Object.keys(body).filter((key) => key !== 'name');
   if (unknown.length > 0) {
     return res.status(400).json({
-      error: `Only "name" can be sent when creating an item (not ${unknown.join(', ')}). Upload an image with POST /api/items/:id/image.`,
+      message: `Only "name" can be sent when creating an item (not ${unknown.join(', ')}). Upload an image with POST /api/items/:id/image.`,
     });
   }
 
   const { name } = body;
   if (typeof name !== 'string' || name.trim() === '') {
-    return res.status(400).json({ error: 'Name is required and must be text that is not blank' });
+    return res.status(400).json({ message: 'Name is required and must be text that is not blank' });
   }
   if (name.trim().length > NAME_MAX) {
-    return res.status(400).json({ error: `Name must be ${NAME_MAX} characters or fewer` });
+    return res.status(400).json({ message: `Name must be ${NAME_MAX} characters or fewer` });
   }
 
-  const item = await Item.create({ name: name.trim(), userId: req.user.sub });
+  const item = await Item.create({ name: name.trim(), userId: req.userId });
   res.status(201).json(item);
 });
 
@@ -53,23 +53,23 @@ router.post('/', requireAuth, async (req, res) => {
 router.post('/:id/image', requireAuth, uploadImage, async (req, res) => {
   // 1. A file must have been sent (multer puts it on req.file).
   if (!req.file) {
-    return res.status(400).json({ error: 'No file sent. Attach an image in the form field named "image".' });
+    return res.status(400).json({ message: 'No file sent. Attach an image in the form field named "image".' });
   }
   if (!looksLikeImage(req.file.buffer, req.file.mimetype)) {
-    return res.status(400).json({ error: 'That file is not a valid image of the type it claims to be.' });
+    return res.status(400).json({ message: 'That file is not a valid image of the type it claims to be.' });
   }
 
   // 2. The item must exist and belong to the logged-in user. Checked before
   //    storing, so a rejected request never leaves a file behind.
   if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(400).json({ error: 'Item id is not valid' });
+    return res.status(400).json({ message: 'Item id is not valid' });
   }
   const item = await Item.findById(req.params.id);
   if (!item) {
-    return res.status(404).json({ error: 'Item not found' });
+    return res.status(404).json({ message: 'Item not found' });
   }
-  if (item.userId.toString() !== req.user.sub) {
-    return res.status(403).json({ error: 'You do not have permission to change this item.' });
+  if (item.userId.toString() !== req.userId) {
+    return res.status(403).json({ message: 'You do not have permission to change this item.' });
   }
 
   // 3. Save the FILE: its bytes go to storage, and we get its URL back.

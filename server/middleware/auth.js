@@ -1,38 +1,48 @@
 import 'dotenv/config';
 import jwt from 'jsonwebtoken';
+import { HttpError } from '../utils/httpError.js';
 
 // Protects a route: only requests with a valid login token get through.
 // Expects the header   Authorization: Bearer <token>   where <token> comes
-// from POST /login. On success the token's contents (sub, email, role) are
-// put on req.user for the route to use.
+// from POST /api/auth/login or /api/auth/signup. On success the logged-in
+// user's id is put on req.userId for the route to use. Every failure goes
+// to the central error handler as a 401 { message }.
 export function requireAuth(req, res, next) {
   const header = req.get('Authorization');
 
   if (!header) {
-    return res.status(401).json({ error: 'You need to log in first. Send your token in the Authorization header as "Bearer <token>".' });
+    return next(new HttpError(401, 'You need to log in first. Send your token in the Authorization header as "Bearer <token>".'));
   }
 
   // "Bearer" followed by one space and the token, nothing else.
   const match = header.match(/^Bearer (\S+)$/i);
   if (!match) {
-    return res.status(401).json({ error: 'The Authorization header must look like "Bearer <token>".' });
+    return next(new HttpError(401, 'The Authorization header must look like "Bearer <token>".'));
   }
 
   // Without a secret no token can be checked: that is a server setup problem,
-  // not the caller's fault, so it goes to the error handler as a 500.
+  // not the caller's fault, so it becomes a 500.
   if (!process.env.JWT_SECRET) {
     return next(new Error('JWT_SECRET is not set'));
   }
 
+  let payload;
   try {
-    // Only accept the algorithm POST /login signs with (HS256), so a token
+    // Only accept the algorithm the auth routes sign with (HS256), so a token
     // can't pick a different, weaker way of being checked.
-    req.user = jwt.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    next();
+    payload = jwt.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
   } catch (error) {
     if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({ error: 'Your login has expired. Please log in again.' });
+      return next(new HttpError(401, 'Your login has expired. Please log in again.'));
     }
-    return res.status(401).json({ error: 'Your login token is not valid. Please log in again.' });
+    return next(new HttpError(401, 'Your login token is not valid. Please log in again.'));
   }
+
+  // The auth routes put the user's id in the token's "sub" (subject) claim.
+  if (typeof payload.sub !== 'string' || payload.sub === '') {
+    return next(new HttpError(401, 'Your login token is not valid. Please log in again.'));
+  }
+
+  req.userId = payload.sub;
+  next();
 }

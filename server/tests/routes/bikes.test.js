@@ -27,8 +27,8 @@ afterAll(async () => {
 const PASSWORD = 'correct-horse-battery';
 
 async function signUpAndLogIn(email) {
-  await request(app).post('/signup').send({ email, password: PASSWORD, displayName: 'Rider' }).expect(201);
-  const res = await request(app).post('/login').send({ email, password: PASSWORD }).expect(200);
+  await request(app).post('/api/auth/signup').send({ email, password: PASSWORD, displayName: 'Rider' }).expect(201);
+  const res = await request(app).post('/api/auth/login').send({ email, password: PASSWORD }).expect(200);
   return { id: res.body.user.id, token: res.body.token };
 }
 
@@ -53,7 +53,7 @@ describe('login is required', () => {
   ])('%s %s without a token is 401', async (method, url) => {
     const res = await request(app)[method](url).send(SPYDER);
     expect(res.status).toBe(401);
-    expect(res.body.error).toMatch(/log in/i);
+    expect(res.body.message).toMatch(/log in/i);
   });
 
   test('a bad token is 401', async () => {
@@ -103,7 +103,7 @@ describe('POST /api/bikes', () => {
   ])('rejects %j', async (body, message) => {
     const res = await request(app).post('/api/bikes').set(auth(rider)).send(body);
     expect(res.status).toBe(400);
-    expect(res.body.error).toEqual(typeof message === 'string' ? message : expect.stringMatching(message));
+    expect(res.body.message).toEqual(typeof message === 'string' ? message : expect.stringMatching(message));
     expect(await Bike.countDocuments()).toBe(0);
   });
 
@@ -112,14 +112,14 @@ describe('POST /api/bikes', () => {
     const res = await request(app).post('/api/bikes').set(auth(rider)).send({ ...SPYDER, [field]: other.id });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/Do not send owner/);
+    expect(res.body.message).toMatch(/Do not send owner/);
     expect(await Bike.countDocuments()).toBe(0);
   });
 
   test('rejects a body that is not a JSON object', async () => {
     const res = await request(app).post('/api/bikes').set(auth(rider)).send([SPYDER]);
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/must be a JSON object/);
+    expect(res.body.message).toMatch(/must be a JSON object/);
   });
 
   test('is 401 when the account was deleted after logging in', async () => {
@@ -156,7 +156,7 @@ describe('reading bikes', () => {
   test("GET /api/bikes/:id gives 404 for someone else's bike", async () => {
     const res = await request(app).get(`/api/bikes/${theirs.id}`).set(auth(rider));
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Bike not found');
+    expect(res.body.message).toBe('Bike not found');
   });
 
   test('GET /api/bikes/:id gives 404 for an id that does not exist', async () => {
@@ -166,7 +166,7 @@ describe('reading bikes', () => {
   test('GET /api/bikes/:id gives 400 for an id that cannot be valid', async () => {
     const res = await request(app).get('/api/bikes/abc').set(auth(rider));
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Bike id is not valid');
+    expect(res.body.message).toBe('Bike id is not valid');
   });
 });
 
@@ -203,7 +203,7 @@ describe('PUT /api/bikes/:id', () => {
     const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(rider)).send(body);
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toEqual(typeof message === 'string' ? message : expect.stringMatching(message));
+    expect(res.body.message).toEqual(typeof message === 'string' ? message : expect.stringMatching(message));
     expect(await Bike.findById(bike.id).lean()).toMatchObject({ ...SPYDER, odometer: 1000 });
   });
 

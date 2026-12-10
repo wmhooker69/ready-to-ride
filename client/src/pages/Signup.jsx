@@ -30,7 +30,7 @@ export default function Signup() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const res = await apiFetch('/signup', {
+      const res = await apiFetch('/api/auth/signup', {
         auth: false,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -48,7 +48,7 @@ export default function Signup() {
           saveToken(body.token);
           navigate('/tasks', { replace: true });
         } else {
-          // Your server returns { id, email, displayName } without a token: log in next.
+          // Fallback: no token in the reply, so send them to log in.
           navigate('/login', { replace: true, state: { email: body?.email ?? values.email.trim(), justSignedUp: true } });
         }
         return;
@@ -60,7 +60,7 @@ export default function Signup() {
       }
 
       // 400 (server-side validation), 429 (too many attempts), 500...
-      setError(body?.error ?? `Sign-up failed (${res.status}). Please try again.`);
+      setError(body?.message ?? `Sign-up failed (${res.status}). Please try again.`);
     } catch {
       setError("Couldn't reach the server. Is it running on " + API_URL + '?');
     } finally {

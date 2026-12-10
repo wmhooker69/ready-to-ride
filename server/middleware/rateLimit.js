@@ -15,7 +15,7 @@ function limiter(action) {
     skip: () => process.env.NODE_ENV === 'test',
     handler: (req, res) => {
       res.status(429).json({
-        error: `Too many ${action} attempts. You can try 5 times per minute; please wait a minute and try again.`,
+        message: `Too many ${action} attempts. You can try 5 times per minute; please wait a minute and try again.`,
       });
     },
   });

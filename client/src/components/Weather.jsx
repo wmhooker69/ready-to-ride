@@ -25,7 +25,7 @@ export default function Weather() {
       const body = await res.json().catch(() => null);
       if (!res.ok) {
         // Our server's messages: 400 no city, 404 unknown city, 502 service down.
-        setState({ status: 'error', message: body?.error ?? `Weather lookup failed (${res.status}).` });
+        setState({ status: 'error', message: body?.message ?? `Weather lookup failed (${res.status}).` });
         return;
       }
       setState({ status: 'success', weather: body });
