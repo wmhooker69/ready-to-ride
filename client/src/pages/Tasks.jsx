@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { apiFetch, getToken, clearToken, SessionExpiredError } from '../api.js';
+import { Navigate } from 'react-router-dom';
+import { apiFetch, getToken, SessionExpiredError } from '../api.js';
+import AppNav from '../components/AppNav.jsx';
 import Weather from '../components/Weather.jsx';
 
 export default function Tasks() {
@@ -11,7 +12,6 @@ export default function Tasks() {
 }
 
 function TaskList({ token }) {
-  const navigate = useNavigate();
   // One of: { status: 'loading' } | { status: 'error', message } | { status: 'success', tasks }
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0); // bump to retry
@@ -40,21 +40,11 @@ function TaskList({ token }) {
     setAttempt((n) => n + 1);
   }
 
-  function logOut() {
-    clearToken();
-    navigate('/login', { replace: true });
-  }
-
   return (
     <main className="card">
       <header className="row">
         <h1>My tasks</h1>
-        <nav className="row gap">
-          <Link to="/items">Items</Link>
-          <button type="button" className="quiet" onClick={logOut}>
-            Log out
-          </button>
-        </nav>
+        <AppNav />
       </header>
 
       {/* 1. Loading */}

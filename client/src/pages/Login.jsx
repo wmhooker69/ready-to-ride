@@ -33,7 +33,7 @@ export default function Login() {
 
       if (res.status === 200 && body?.token) {
         saveToken(body.token);
-        navigate('/tasks', { replace: true });
+        navigate('/bikes', { replace: true });
         return;
       }
 

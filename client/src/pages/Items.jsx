@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { apiFetch, clearToken, getToken, SessionExpiredError } from '../api.js';
+import { Navigate } from 'react-router-dom';
+import { apiFetch, getToken, SessionExpiredError } from '../api.js';
+import AppNav from '../components/AppNav.jsx';
 import ImageUpload from '../components/ImageUpload.jsx';
 
 export default function Items() {
@@ -9,7 +10,6 @@ export default function Items() {
 }
 
 function ItemList() {
-  const navigate = useNavigate();
   // One of: loading | error (message) | success (items)
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -38,19 +38,11 @@ function ItemList() {
     setState((s) => ({ ...s, items: [created, ...s.items] }));
   }
 
-  function logOut() {
-    clearToken();
-    navigate('/login', { replace: true });
-  }
-
   return (
     <main className="card wide">
       <header className="row">
         <h1>My items</h1>
-        <nav className="row gap">
-          <Link to="/tasks">Tasks</Link>
-          <button type="button" className="quiet" onClick={logOut}>Log out</button>
-        </nav>
+        <AppNav />
       </header>
 
       <NewItemForm onCreated={addItem} />

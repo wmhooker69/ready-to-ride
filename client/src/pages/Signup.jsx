@@ -44,9 +44,9 @@ export default function Signup() {
 
       if (res.status === 201) {
         if (body?.token) {
-          // Signup logged us in: go straight to the tasks.
+          // Signup logged us in: go straight to the garage.
           saveToken(body.token);
-          navigate('/tasks', { replace: true });
+          navigate('/bikes', { replace: true });
         } else {
           // Fallback: no token in the reply, so send them to log in.
           navigate('/login', { replace: true, state: { email: body?.email ?? values.email.trim(), justSignedUp: true } });
