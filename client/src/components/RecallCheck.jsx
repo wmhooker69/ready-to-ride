@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { api, isSessionExpired } from '../api.js';
 import { normalizeRecalls } from '../recalls.js';
 
-const NOT_AVAILABLE = "Recall checks aren't available for this bike right now. Please try again later.";
+const BIKE_GONE = "We couldn't find this bike any more. It may have been deleted. Refresh the page to see your garage.";
 
 /**
- * "Check recalls" for one bike card. Calls GET /recalls/:bikeId and shows
+ * "Check recalls" for one bike card. Calls GET /api/recalls/:bikeId and shows
  * the same states as the rest of the app:
  *   loading  "Checking recalls…"
  *   error    a friendly sentence and "Try again"
@@ -25,14 +25,13 @@ export default function RecallCheck({ bikeId, bikeTitle }) {
     controller.current = new AbortController();
     setState({ status: 'loading' });
     try {
-      const data = await api(`/recalls/${bikeId}`, { signal: controller.current.signal });
+      const data = await api(`/api/recalls/${bikeId}`, { signal: controller.current.signal });
       setState({ status: 'done', ...normalizeRecalls(data) });
     } catch (err) {
       if (err.name === 'AbortError' || isSessionExpired(err)) return;
-      // 404: the server has no recall check for this bike (or no recall
-      // route at all). Its own 404 text names the URL, which means nothing
-      // to a rider, so say it plainly.
-      const message = err.status === 404 ? NOT_AVAILABLE : err.message; // always a sentence (api.js)
+      // 404: the bike is gone (deleted in another tab, say). The server's
+      // "Bike not found" is true but doesn't say what to do next.
+      const message = err.status === 404 ? BIKE_GONE : err.message; // always a sentence (api.js)
       setState({ status: 'error', message });
     }
   }

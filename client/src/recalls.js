@@ -1,12 +1,12 @@
 import { ApiError } from './api.js';
 
-// Turns the reply from GET /recalls/:bikeId into
+// Turns the reply from GET /api/recalls/:bikeId into
 //   { count, recalls: [{ key, component, summary, remedy }] }
 //
-// Expected reply: { count, results: [{ component, summary, remedy, ... }] }.
+// The server (server/routes/recalls.js) replies
+//   { vehicle, count, results: [{ campaignNumber, component, summary, consequence, remedy, reportDate }] }.
 // NHTSA's own spelling ({ Count, results: [{ Component, Summary, Remedy,
-// NHTSACampaignNumber }] }) is accepted too, in case the server passes
-// NHTSA's data straight through.
+// NHTSACampaignNumber }] }) is accepted too.
 //
 // A reply that can't be read throws an ApiError with a friendly sentence,
 // like every other failure, so the screen never shows raw data.

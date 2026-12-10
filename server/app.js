@@ -12,6 +12,7 @@ import authRouter from './routes/auth.js';
 import weatherRouter from './routes/weather.js';
 import itemsRouter from './routes/items.js';
 import bikesRouter from './routes/bikes.js';
+import recallsRouter from './routes/recalls.js';
 import { uploadDir } from './storage/storeFile.js';
 import { HttpError } from './utils/httpError.js';
 
@@ -60,6 +61,10 @@ app.use('/api/items', itemsRouter);
 // Bike routes (see routes/bikes.js): the logged-in user's own bikes,
 // GET/POST /api/bikes and GET/PUT/DELETE /api/bikes/:id.
 app.use('/api/bikes', bikesRouter);
+
+// Recall routes (see routes/recalls.js): GET /api/recalls/:bikeId looks up
+// NHTSA safety recalls for one of the logged-in user's bikes.
+app.use('/api/recalls', recallsRouter);
 
 // Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
 // trust the image Content-Type instead of guessing from the contents.

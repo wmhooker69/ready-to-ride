@@ -177,3 +177,20 @@ curl -X PUT http://localhost:4000/tasks/2 \
 # Delete task 1
 curl -X DELETE http://localhost:4000/tasks/1
 ```
+
+## Recalls
+
+`GET /api/recalls/:bikeId` (login required) looks up safety recalls for one of your bikes in NHTSA's free recall database, by the bike's make, model and year. Only your own bikes: someone else's bike is 404 "Bike not found", the same as a missing one.
+
+```json
+{ "vehicle": { "make": "Polaris", "model": "Slingshot R", "year": 2016 },
+  "count": 1,
+  "results": [{ "campaignNumber": "18V809000", "component": "...", "summary": "...",
+                "consequence": "...", "remedy": "...", "reportDate": "2018-11-15" }] }
+```
+
+- NHTSA matches the model name exactly ("Slingshot R" finds recalls; "Slingshot" alone may not), so the bike's model should be written as the manufacturer names it.
+- No recalls is `count: 0`. (NHTSA itself says "none" with HTTP 400; the route treats that as a normal answer.)
+- Answers are reused for 12 hours per make, model and year, in memory.
+- If NHTSA fails: 502 "The recall service (NHTSA) is unavailable right now…"; no answer within 8 seconds: 504.
+
