@@ -9,6 +9,43 @@ import { storeFile } from '../storage/storeFile.js';
 // Item routes. Mounted at /api/items in app.js.
 const router = express.Router();
 
+const NAME_MAX = 200;
+
+// GET /api/items
+// The logged-in user's own items, newest first.
+router.get('/', requireAuth, async (req, res) => {
+  const items = await Item.find({ userId: req.user.sub }).sort('-createdAt _id');
+  res.json(items);
+});
+
+// POST /api/items   Body: { "name": "Lamp" }
+// Creates an item owned by the logged-in user. Only "name" may be sent: the
+// owner comes from the token, and imageUrl is set by the upload route below.
+router.post('/', requireAuth, async (req, res) => {
+  const body = req.body;
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ error: 'Send a JSON object, for example { "name": "Lamp" }' });
+  }
+
+  const unknown = Object.keys(body).filter((key) => key !== 'name');
+  if (unknown.length > 0) {
+    return res.status(400).json({
+      error: `Only "name" can be sent when creating an item (not ${unknown.join(', ')}). Upload an image with POST /api/items/:id/image.`,
+    });
+  }
+
+  const { name } = body;
+  if (typeof name !== 'string' || name.trim() === '') {
+    return res.status(400).json({ error: 'Name is required and must be text that is not blank' });
+  }
+  if (name.trim().length > NAME_MAX) {
+    return res.status(400).json({ error: `Name must be ${NAME_MAX} characters or fewer` });
+  }
+
+  const item = await Item.create({ name: name.trim(), userId: req.user.sub });
+  res.status(201).json(item);
+});
+
 // POST /api/items/:id/image
 // Body: multipart/form-data with one file in the field "image".
 // requireAuth runs first, so a caller without a valid token is turned away

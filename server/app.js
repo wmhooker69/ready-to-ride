@@ -46,7 +46,8 @@ app.use(authRouter);
 // Weather routes (see routes/weather.js): GET /api/weather?city=...
 app.use('/api/weather', weatherRouter);
 
-// Item routes (see routes/items.js): POST /api/items/:id/image.
+// Item routes (see routes/items.js): GET and POST /api/items,
+// POST /api/items/:id/image.
 app.use('/api/items', itemsRouter);
 
 // Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
