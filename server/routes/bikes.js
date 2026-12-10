@@ -1,183 +1,189 @@
 import express from 'express';
-import mongoose from 'mongoose';
+import { body, checkExact, matchedData, param } from 'express-validator';
 import Bike, { BIKE_TYPES, MIN_YEAR, ODOMETER_MAX, VIN_PATTERN, maxYear } from '../models/Bike.js';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { HttpError } from '../utils/httpError.js';
 
-// Bike routes. Mounted at /api/bikes in app.js. Every route needs a login
-// token and only ever sees the logged-in user's own bikes.
+// Bike routes. Mounted at /api/bikes in app.js:
+//   POST /api/bikes          GET /api/bikes
+//   GET /api/bikes/:id       PUT /api/bikes/:id       DELETE /api/bikes/:id
+//
+// Every route needs a login token, and every database query is filtered by
+// owner: req.userId (the id from the verified token). So a rider only ever
+// sees or changes their own bikes, and someone else's bike gets the same
+// 404 as one that doesn't exist: the API never confirms another rider's
+// bike is there.
 const router = express.Router();
 router.use(requireAuth);
 
-// Every field a caller may send. Anything else (owner, _id, createdAt, ...)
-// is rejected rather than silently dropped, so the caller knows what was saved.
-const ALLOWED_FIELDS = ['type', 'make', 'model', 'year', 'nickname', 'vin', 'odometer'];
 const TEXT_MAX = 50;
+const FIELDS = ['type', 'make', 'model', 'year', 'nickname', 'vin', 'odometer'];
 
-// Checks a required-on-create text field (make, model). Returns an error
-// message, or null and puts the trimmed value on data.
-function checkText(body, data, field, label, { required, partial }) {
-  const value = body[field];
-  if (value === undefined && (partial || !required)) return null;
-  if (value === undefined || value === null) return `${label} is required`;
-  if (typeof value !== 'string') return `${label} must be text`;
-  const trimmed = value.trim();
-  if (required && trimmed === '') return `${label} cannot be blank`;
-  if (trimmed.length > TEXT_MAX) return `${label} must be ${TEXT_MAX} characters or fewer`;
-  data[field] = trimmed;
-  return null;
+// ---- Validation rules (express-validator) ---------------------------------
+// One factory builds the rules for both create and update. On create, type,
+// make, model and year are required. On update ({ partial: true }) every
+// field is optional, but a field that is sent must still pass its rule, and
+// null counts as "sent" (so { "type": null } can't wipe a required field).
+// Each rule stops at its first failure (.bail()), so one message per field.
+
+// Year and odometer must be real JSON numbers: "2021" in quotes is refused
+// rather than guessed at.
+const isWholeNumber = (value) => typeof value === 'number' && Number.isInteger(value);
+
+function bikeRules({ partial }) {
+  // Required on create; on update, skipped only when left out entirely.
+  const field = (name, required) => {
+    const chain = body(name);
+    if (partial || !required) chain.optional({ values: 'undefined' });
+    return chain;
+  };
+
+  const requiredText = (name, label) =>
+    field(name, true)
+      .exists({ values: 'null' }).withMessage(`${label} is required`).bail()
+      .isString().withMessage(`${label} must be text`).bail()
+      .trim()
+      .notEmpty().withMessage(`${label} cannot be blank`).bail()
+      .isLength({ max: TEXT_MAX }).withMessage(`${label} must be ${TEXT_MAX} characters or fewer`);
+
+  return checkExact(
+    [
+      // The owner always comes from the login token, never from the body.
+      // userId is refused too, in case a caller uses the older name.
+      body(['owner', 'userId'])
+        .not().exists().withMessage('Do not send owner. A bike always belongs to the account you are logged in as.'),
+
+      field('type', true)
+        .exists({ values: 'null' }).withMessage('Type is required').bail()
+        .isIn(BIKE_TYPES).withMessage(`Type must be one of ${BIKE_TYPES.join(', ')} (lowercase)`),
+
+      requiredText('make', 'Make'),
+      requiredText('model', 'Model'),
+
+      field('year', true)
+        .exists({ values: 'null' }).withMessage('Year is required').bail()
+        .custom(isWholeNumber).withMessage('Year must be a whole number, not in quotes, for example 2021').bail()
+        .custom((year) => year >= MIN_YEAR && year <= maxYear())
+        .withMessage(() => `Year must be between ${MIN_YEAR} and ${maxYear()}`),
+
+      // Optional; may be blank.
+      field('nickname', false)
+        .isString().withMessage('Nickname must be text').bail()
+        .trim()
+        .isLength({ max: TEXT_MAX }).withMessage(`Nickname must be ${TEXT_MAX} characters or fewer`),
+
+      // Optional. Blank clears it; otherwise 17 characters without I, O or Q,
+      // stored uppercase.
+      field('vin', false)
+        .isString().withMessage('VIN must be text').bail()
+        .trim()
+        .toUpperCase()
+        .custom((vin) => vin === '' || VIN_PATTERN.test(vin))
+        .withMessage('VIN must be 17 letters and digits, without I, O or Q. Leave it blank for bikes made before 1981.'),
+
+      // Optional; whole miles from 0 to ODOMETER_MAX.
+      field('odometer', false)
+        .custom((miles) => isWholeNumber(miles) && miles >= 0)
+        .withMessage('Odometer must be a whole number of miles, 0 or more, not in quotes').bail()
+        .custom((miles) => miles <= ODOMETER_MAX)
+        .withMessage(`Odometer must be ${ODOMETER_MAX.toLocaleString('en-US')} miles or less`),
+    ],
+    {
+      // Any field not listed above (_id, createdAt, color, ...) is refused
+      // by name rather than silently dropped.
+      locations: ['body'],
+      message: (fields) => {
+        const names = fields.map((f) => f.path);
+        const label = names.length === 1 ? 'Unknown field' : 'Unknown fields';
+        return `${label}: ${names.join(', ')}. Allowed fields are ${FIELDS.join(', ')}.`;
+      },
+    }
+  );
 }
 
-// Checks a bike body. Returns { error } on the first problem, or { data }
-// holding only the checked fields. With partial: true (updates) every field
-// is optional, but any field that is sent must still pass its rule.
-function validateBike(body, { partial = false } = {}) {
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return { error: 'Request body must be a JSON object, for example { "type": "spyder", "make": "Can-Am", "model": "Spyder RT", "year": 2021 }' };
-  }
-
-  // The owner always comes from the login token, never from the request.
-  if ('owner' in body || 'userId' in body) {
-    return { error: 'Do not send owner. A bike always belongs to the account you are logged in as.' };
-  }
-
-  const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
-  if (unknown.length > 0) {
-    const label = unknown.length === 1 ? 'Unknown field' : 'Unknown fields';
-    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are ${ALLOWED_FIELDS.join(', ')}.` };
-  }
-
-  const data = {};
-  const { type, year, vin, odometer } = body;
-
-  // type: required on create; one of the four kinds.
-  if (type !== undefined || !partial) {
-    if (type === undefined || type === null) return { error: 'Type is required' };
-    if (!BIKE_TYPES.includes(type)) {
-      return { error: `Type must be one of ${BIKE_TYPES.join(', ')} (lowercase)` };
-    }
-    data.type = type;
-  }
-
-  // make, model: required on create. nickname: optional, may be blank.
-  const textError =
-    checkText(body, data, 'make', 'Make', { required: true, partial }) ??
-    checkText(body, data, 'model', 'Model', { required: true, partial }) ??
-    checkText(body, data, 'nickname', 'Nickname', { required: false, partial });
-  if (textError) return { error: textError };
-
-  // year: required on create; a real whole number, not text like "2021".
-  if (year !== undefined || !partial) {
-    if (year === undefined || year === null) return { error: 'Year is required' };
-    if (typeof year !== 'number' || !Number.isInteger(year)) {
-      return { error: 'Year must be a whole number, not in quotes, for example 2021' };
-    }
-    if (year < MIN_YEAR || year > maxYear()) {
-      return { error: `Year must be between ${MIN_YEAR} and ${maxYear()}` };
-    }
-    data.year = year;
-  }
-
-  // vin: optional. Blank clears it; otherwise 17 characters, no I, O or Q.
-  if (vin !== undefined) {
-    if (typeof vin !== 'string') return { error: 'VIN must be text' };
-    const cleaned = vin.trim().toUpperCase();
-    if (cleaned !== '' && !VIN_PATTERN.test(cleaned)) {
-      return { error: 'VIN must be 17 letters and digits, without I, O or Q. Leave it blank for bikes made before 1981.' };
-    }
-    data.vin = cleaned;
-  }
-
-  // odometer: optional; whole miles from 0 to ODOMETER_MAX, not in quotes.
-  if (odometer !== undefined) {
-    if (typeof odometer !== 'number' || !Number.isInteger(odometer) || odometer < 0) {
-      return { error: 'Odometer must be a whole number of miles, 0 or more, not in quotes' };
-    }
-    if (odometer > ODOMETER_MAX) {
-      return { error: `Odometer must be ${ODOMETER_MAX.toLocaleString('en-US')} miles or less` };
-    }
-    data.odometer = odometer;
-  }
-
-  if (partial && Object.keys(data).length === 0) {
-    return { error: `Nothing to update. Send at least one of: ${ALLOWED_FIELDS.join(', ')}.` };
-  }
-
-  return { data };
-}
-
-// Reject ids that can't be a MongoDB id before querying, so /api/bikes/abc
-// gets a clear 400 instead of a database cast error.
-router.param('id', (req, res, next, id) => {
-  if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({ message: 'Bike id is not valid' });
+// The body has to be a JSON object: an array or a bare value has no fields.
+function requireObjectBody(req, res, next) {
+  const b = req.body;
+  if (b === null || typeof b !== 'object' || Array.isArray(b)) {
+    return next(new HttpError(400, 'Request body must be a JSON object, for example { "type": "spyder", "make": "Can-Am", "model": "Spyder RT", "year": 2021 }'));
   }
   next();
-});
-
-// Finds the bike in the URL among the logged-in user's own bikes. Someone
-// else's bike gets the same 404 as a missing one, so the API never confirms
-// that another rider's bike exists. Sends the 404 and returns null if absent.
-async function findOwnBike(req, res) {
-  const bike = await Bike.findOne({ _id: req.params.id, owner: req.userId });
-  if (!bike) {
-    res.status(404).json({ message: 'Bike not found' });
-    return null;
-  }
-  return bike;
 }
 
+// :id must look like a MongoDB id, so /api/bikes/abc gets a clear 400
+// instead of a database error.
+const idRule = param('id').isMongoId().withMessage('Bike id is not valid');
+
+const createRules = [requireObjectBody, bikeRules({ partial: false }), validate];
+const updateRules = [idRule, requireObjectBody, bikeRules({ partial: true }), validate];
+
+// Only the bike fields that passed the rules, with their trimmed/uppercased
+// values. Never the raw body, so nothing unchecked reaches the database.
+// matchedData also lists the passing "don't send owner" check as
+// owner: undefined, so keep just the bike fields that were actually sent.
+function bikeData(req) {
+  const checked = matchedData(req, { locations: ['body'] });
+  return Object.fromEntries(FIELDS.filter((f) => checked[f] !== undefined).map((f) => [f, checked[f]]));
+}
+
+const NOT_FOUND = 'Bike not found';
+
+// ---- Routes ----------------------------------------------------------------
+
+// POST /api/bikes
+// Body: type, make, model, year required; nickname, vin, odometer optional.
+router.post('/', createRules, async (req, res) => {
+  // A token can outlive its account (it stays valid for up to 7 days).
+  if (!(await User.exists({ _id: req.userId }))) {
+    throw new HttpError(401, 'Your account no longer exists. Please sign up again.');
+  }
+
+  // owner comes from the token. create() also runs the schema's validators.
+  const bike = await Bike.create({ ...bikeData(req), owner: req.userId });
+  res.status(201).json(bike);
+});
+
 // GET /api/bikes
-// The logged-in user's bikes, newest first. _id breaks ties so the order is
-// the same on every request.
+// My bikes, newest first. _id breaks ties so the order never changes
+// between requests.
 router.get('/', async (req, res) => {
   const bikes = await Bike.find({ owner: req.userId }).sort('-createdAt _id');
   res.json(bikes);
 });
 
 // GET /api/bikes/:id
-router.get('/:id', async (req, res) => {
-  const bike = await findOwnBike(req, res);
-  if (bike) res.json(bike);
-});
-
-// POST /api/bikes
-// Body: { "type", "make", "model", "year" } required; "nickname", "vin",
-// "odometer" optional.
-router.post('/', async (req, res) => {
-  const { error, data } = validateBike(req.body);
-  if (error) return res.status(400).json({ message: error });
-
-  // A token can outlive its account (it stays valid for up to 7 days).
-  if (!(await User.exists({ _id: req.userId }))) {
-    return res.status(401).json({ message: 'Your account no longer exists. Please sign up again.' });
-  }
-
-  const bike = await Bike.create({ ...data, owner: req.userId });
-  res.status(201).json(bike);
+router.get('/:id', idRule, validate, async (req, res) => {
+  const bike = await Bike.findOne({ _id: req.params.id, owner: req.userId });
+  if (!bike) throw new HttpError(404, NOT_FOUND);
+  res.json(bike);
 });
 
 // PUT /api/bikes/:id
 // Any of the create fields; only the ones sent are changed.
-router.put('/:id', async (req, res) => {
-  const bike = await findOwnBike(req, res);
-  if (!bike) return;
+router.put('/:id', updateRules, async (req, res) => {
+  const data = bikeData(req);
+  if (Object.keys(data).length === 0) {
+    throw new HttpError(400, `Nothing to update. Send at least one of: ${FIELDS.join(', ')}.`);
+  }
 
-  const { error, data } = validateBike(req.body, { partial: true });
-  if (error) return res.status(400).json({ message: error });
-
-  // save() runs the schema's rules too and updates updatedAt.
-  bike.set(data);
-  await bike.save();
+  // One query that both finds the bike (only if it's mine) and changes it.
+  // runValidators makes Mongoose check the schema's rules on the update too,
+  // as a second line of defence behind the express-validator rules above.
+  const bike = await Bike.findOneAndUpdate(
+    { _id: req.params.id, owner: req.userId },
+    { $set: data },
+    { returnDocument: 'after', runValidators: true }
+  );
+  if (!bike) throw new HttpError(404, NOT_FOUND);
   res.json(bike);
 });
 
 // DELETE /api/bikes/:id
-router.delete('/:id', async (req, res) => {
-  const bike = await findOwnBike(req, res);
-  if (!bike) return;
-
-  await bike.deleteOne();
+router.delete('/:id', idRule, validate, async (req, res) => {
+  const bike = await Bike.findOneAndDelete({ _id: req.params.id, owner: req.userId });
+  if (!bike) throw new HttpError(404, NOT_FOUND);
   res.json({ message: 'Bike deleted', id: bike._id });
 });
 

@@ -128,6 +128,8 @@ A bike looks like:
 
 `owner` (or `userId`) and any other field are refused: the owner always comes from the token.
 
+Create and update are checked with express-validator (first problem only, as `{ "message" }`); updates also run the Mongoose schema validators (`runValidators`) as a second check. Every query is filtered by `owner`, so another rider's bike can't be read, changed or deleted.
+
 | Method | Path | Body | Success | Errors |
 |---|---|---|---|---|
 | GET | `/api/bikes` | | `200` my bikes, newest first | `401` no or bad token |

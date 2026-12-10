@@ -185,6 +185,33 @@ describe('PUT /api/bikes/:id', () => {
     expect((await Bike.findById(bike.id)).odometer).toBe(15000);
   });
 
+  test('trims text and uppercases the VIN on update, like on create', async () => {
+    const res = await request(app)
+      .put(`/api/bikes/${bike.id}`)
+      .set(auth(rider))
+      .send({ make: '  BRP Can-Am ', vin: ' 57xaauff8j8131234 ' })
+      .expect(200);
+    expect(res.body).toMatchObject({ make: 'BRP Can-Am', vin: '57XAAUFF8J8131234' });
+  });
+
+  test('names every unknown field in one message', async () => {
+    const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(rider)).send({ color: 'red', wheels: 3 });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/^Unknown fields: color, wheels\. Allowed fields are type, make, model, year, nickname, vin, odometer\.$/);
+  });
+
+  test('gives 400 for an id that cannot be valid', async () => {
+    const res = await request(app).put('/api/bikes/abc').set(auth(rider)).send({ odometer: 1 });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message: 'Bike id is not valid' });
+  });
+
+  test('gives 404 for a valid id with no bike', async () => {
+    const res = await request(app).put(`/api/bikes/${MISSING_ID}`).set(auth(rider)).send({ odometer: 1 });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: 'Bike not found' });
+  });
+
   test('a blank VIN clears it', async () => {
     await Bike.updateOne({ _id: bike.id }, { vin: '57XAAUFF8J8131234' });
     const res = await request(app).put(`/api/bikes/${bike.id}`).set(auth(rider)).send({ vin: '' }).expect(200);
@@ -237,6 +264,12 @@ describe('DELETE /api/bikes/:id', () => {
 
     expect(res.status).toBe(404);
     expect(await Bike.exists({ _id: bike.id })).not.toBeNull();
+  });
+
+  test('gives 400 for an id that cannot be valid', async () => {
+    const res = await request(app).delete('/api/bikes/abc').set(auth(rider));
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ message: 'Bike id is not valid' });
   });
 
   test('a second delete of the same bike is 404', async () => {
