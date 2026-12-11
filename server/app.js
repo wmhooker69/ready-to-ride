@@ -45,6 +45,18 @@ if (process.env.NODE_ENV !== 'test') {
 app.use(express.json());
 
 // Health check (see routes/health.js): GET /health, no login needed.
+// The bare address: say what this is and where to go, instead of a 404.
+app.get('/', (req, res) => {
+  res.json({
+    name: 'RideReady API',
+    status: 'ok',
+    message: 'This is the RideReady server. The app itself is at the website below.',
+    website: CLIENT_URL.split(',')[0].trim(),
+    health: '/health',
+    docs: 'https://github.com/wmhooker69/ready-to-ride/blob/main/server/README.md',
+  });
+});
+
 app.use('/health', healthRouter);
 
 // Hello routes (see routes/hello.js).
