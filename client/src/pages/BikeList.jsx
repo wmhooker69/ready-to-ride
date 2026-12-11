@@ -5,6 +5,7 @@ import { bikeTitle, formatMiles, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
 import RecallCheck from '../components/RecallCheck.jsx';
 import BikeServices from '../components/BikeServices.jsx';
+import EmailPreferences from '../components/EmailPreferences.jsx';
 
 // /bikes: the logged-in rider's garage. GET /api/bikes for the list, and
 // DELETE /api/bikes/:id (after a confirm) from each row. ProtectedRoute
@@ -77,6 +78,8 @@ export default function BikeList() {
             ))}
           </ul>
         ))}
+
+      {state.status === 'success' && <EmailPreferences />}
     </main>
   );
 }

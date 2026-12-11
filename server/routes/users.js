@@ -1,5 +1,5 @@
 import express from 'express';
-import { body, param } from 'express-validator';
+import { body, checkExact, param } from 'express-validator';
 import User from '../models/User.js';
 import Bike from '../models/Bike.js';
 import Item from '../models/Item.js';
@@ -65,6 +65,21 @@ async function deleteAccount(userId) {
 router.get('/me', async (req, res) => {
   res.json(await currentUser(req)); // toJSON leaves out passwordHash
 });
+
+// Your email preferences: { seasonalEmails: true | false }.
+router.put(
+  '/me/preferences',
+  checkExact([
+    body('seasonalEmails').isBoolean({ strict: true }).withMessage('seasonalEmails must be true or false (not in quotes)'),
+  ], { message: 'The only preference is seasonalEmails.' }),
+  validate,
+  async (req, res) => {
+    const user = await currentUser(req);
+    user.seasonalEmails = req.body.seasonalEmails;
+    await user.save();
+    res.json(user);
+  },
+);
 
 router.delete(
   '/me',

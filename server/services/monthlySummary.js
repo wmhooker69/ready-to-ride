@@ -84,9 +84,10 @@ async function saveSummary(userId, summary, now) {
 
 /**
  * Runs the monthly summary for every rider with tasks or documents.
- * Returns counts only: { created, failed }.
+ * Returns counts only: { created, failed }. With dryRun, nothing is saved
+ * and `created` is how many would be.
  */
-export async function runMonthlySummaries({ now = new Date() } = {}) {
+export async function runMonthlySummaries({ now = new Date(), dryRun = false } = {}) {
   const [taskOwners, documentOwners] = await Promise.all([
     MaintenanceTask.distinct('owner'),
     Document.distinct('owner'),
@@ -101,7 +102,12 @@ export async function runMonthlySummaries({ now = new Date() } = {}) {
     try {
       const { items } = await dueItems(userId, { now, soonDays: MONTHLY_DAYS, soonMiles: MONTHLY_MILES });
       const summary = buildSummary(items, now);
-      if (summary && (await saveSummary(userId, summary, now))) created += 1;
+      if (!summary) continue;
+      if (dryRun) {
+        if (!(await Notification.exists({ user: userId, dedupeKey: dedupeKeyFor(userId, now) }))) created += 1;
+      } else if (await saveSummary(userId, summary, now)) {
+        created += 1;
+      }
     } catch (error) {
       failed += 1;
       console.error('Monthly summary failed for one user:', error.message);

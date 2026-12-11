@@ -105,7 +105,8 @@ describe('running it', () => {
 
     const res = await runJob();
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ created: 2 });
+    expect(res.body.created).toBe(2);
+    expect(Object.keys(res.body).sort()).toEqual(['created', 'seasonal']); // counts only
     expect(JSON.stringify(res.body)).not.toMatch(/@|Rider|Big Red/);
 
     const annNote = await Notification.findOne({ user: ann.id }).lean();
@@ -126,8 +127,8 @@ describe('running it', () => {
   test('running it twice in a month creates nothing the second time', async () => {
     const bike = await addBike(ann.id);
     await addDoc(ann.id, bike, -1);
-    expect((await runJob()).body).toEqual({ created: 1 });
-    expect((await runJob()).body).toEqual({ created: 0 });
+    expect((await runJob()).body.created).toBe(1);
+    expect((await runJob()).body.created).toBe(0);
     expect(await Notification.countDocuments()).toBe(1);
   });
 
@@ -153,7 +154,7 @@ describe('running it', () => {
   });
 
   test('nothing to report for anyone: created 0', async () => {
-    expect((await runJob()).body).toEqual({ created: 0 });
+    expect((await runJob()).body.created).toBe(0);
   });
 });
 

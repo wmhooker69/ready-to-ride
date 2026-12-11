@@ -312,3 +312,41 @@ Task body: `title`, `intervalMiles` (1 to 100,000), `intervalMonths` (1 to 120),
 Document body: `kind` (registration, insurance, inspection, license, warranty, other), `title`, `expiresOn` (YYYY-MM-DD), and optional `bike` (one of your bike ids, or null). Each comes back with `due: { dueDate, daysLeft, status }`.
 
 `status` is `ok`, `soon`, `urgent` or `expired`, by the same rules as `services/dueItems.js`.
+
+## Seasonal emails and notifications
+
+`POST /api/jobs/monthly` (header `x-job-secret`) also sends seasonal emails:
+
+- **October 1:** "Thinking about winterizing <bikes>?" (campaign `winterize-<year>`)
+- **March 1:** "Did you winterize <bikes>? Here's how to de-winterize" (campaign `dewinterize-<year>`)
+
+Each opted-in rider who has bikes gets one email listing all their bikes. A bike is named by its nickname, or by year, make and model if it has none. The checklists change with the bike: chain, belt or shaft drive; air- or liquid-cooled; motorcycle, Spyder, Slingshot or trike. Templates are in `emails/seasonal.js`, as HTML and plain text.
+
+How sends are tracked:
+
+- Each send is recorded in `SeasonalSend`, which is unique per user and campaign, so nobody gets the same campaign twice.
+- A send that fails is not recorded, so the next run tries it again.
+- Each email also creates an in-app notification.
+
+Testing options, in the query string:
+
+- `?dryRun=true` saves and sends nothing, and replies with counts only.
+- `?date=YYYY-MM-DD` runs the job as if it were that day.
+
+```
+curl -X POST -H "x-job-secret: $JOB_SECRET" \
+  "https://ready-to-ride.onrender.com/api/jobs/monthly?dryRun=true&date=2026-10-01"
+```
+
+The reply contains counts only, never names or email addresses.
+
+Settings: `RESEND_API_KEY`, `EMAIL_FROM` and `PUBLIC_API_URL` (see `.env.example`). Without them, nothing is emailed and the reply says `emailConfigured: false`.
+
+Other routes:
+
+- **Opt-in:** `PUT /users/me/preferences {"seasonalEmails": true|false}`. Seasonal emails are off by default.
+- **Unsubscribe:** `GET`/`POST /api/email/unsubscribe?u=&t=`. The link is signed, and no login is needed. `GET` shows a button; `POST`, which is also the mail app's one-click unsubscribe, turns the emails off.
+- **Notifications (the bell):**
+  - `GET /api/notifications` returns `{unread, notifications}`, newest 30.
+  - `POST /api/notifications/:id/read` marks one as read.
+  - `POST /api/notifications/read-all` marks them all as read.

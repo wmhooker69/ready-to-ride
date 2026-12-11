@@ -18,6 +18,8 @@ import documentsRouter from './routes/documents.js';
 import recallsRouter from './routes/recalls.js';
 import vehiclesRouter from './routes/vehicles.js';
 import jobsRouter from './routes/jobs.js';
+import emailRouter from './routes/email.js';
+import notificationsRouter from './routes/notifications.js';
 import { uploadDir } from './storage/storeFile.js';
 import { HttpError } from './utils/httpError.js';
 
@@ -87,6 +89,12 @@ app.use('/api/vehicles', vehiclesRouter);
 
 // Scheduled jobs (see routes/jobs.js): need the x-job-secret header.
 app.use('/api/jobs', jobsRouter);
+
+// Unsubscribe links from emails (see routes/email.js). No login.
+app.use('/api/email', emailRouter);
+
+// The rider's in-app notifications, for the bell (see routes/notifications.js).
+app.use('/api/notifications', notificationsRouter);
 
 // Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
 // trust the image Content-Type instead of guessing from the contents.

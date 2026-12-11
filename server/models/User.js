@@ -41,6 +41,12 @@ const userSchema = new mongoose.Schema(
       },
       default: 'user',
     },
+    // Seasonal emails (October winterizing, March de-winterizing). Off until
+    // the rider turns them on; the unsubscribe link turns them off.
+    seasonalEmails: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
