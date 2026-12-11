@@ -4,6 +4,7 @@ import Bike from '../models/Bike.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
+import { recallNames } from '../data/vehicles.js';
 
 // Recall routes. Mounted at /api/recalls in app.js:
 //   GET /api/recalls/:bikeId
@@ -117,7 +118,9 @@ router.get(
       return res.json({ vehicle, ...cached.reply });
     }
 
-    const results = await fetchRecalls(vehicle);
+    // NHTSA lists some models under other names (Harley-Davidson uses codes
+    // such as FLHXS), so catalogue vehicles are asked for by NHTSA's name.
+    const results = await fetchRecalls({ ...recallNames(bike.make, bike.model), year: bike.year });
     const reply = { count: results.length, results };
     remember(key, reply);
     return res.json({ vehicle, ...reply });

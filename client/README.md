@@ -25,6 +25,12 @@ Every screen that loads data shows a loading line, a friendly error with **Try a
 
 `src/index.css` is mobile-first: one column on phones, every tap target at least 44px tall, and 16px inputs (smaller makes iPhones zoom in). From 700px wide, form rows and the bike list switch to two columns.
 
+### Make and model drop-downs, and Maintenance records
+
+- **`src/vehicles.js`**: loads the make and model list from `GET /api/vehicles` once per visit (`useVehicles()`), and shares it between screens.
+- **Bike form**: Make and Model are drop-downs (Harley-Davidson, Can-Am, Polaris, Honda, Yamaha, Ducati). Picking a model fills in Type (trike, Spyder, Slingshot or motorcycle). **Other make…** / **Other model…** switch to a text box for anything not listed, and a bike that was typed in before opens that way. If the list can't load, the form falls back to text boxes.
+- **`/maintenance`** (was Tasks; `/tasks` now redirects here): choose a make, then a model, and its sample service history appears, newest first, with the date, mileage, shop, cost and work done. The choice is kept in the address (`/maintenance?make=Honda&model=Rebel%20500`), so each listed bike's card has a **Service records** link straight to it.
+
 ## Run it
 
 You need Node 20.19+ or 22.12+ and first-server running on port 4000.

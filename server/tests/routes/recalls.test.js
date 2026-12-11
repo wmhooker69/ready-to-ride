@@ -119,6 +119,15 @@ describe('looking up recalls', () => {
     expect(Object.fromEntries(calls[0].searchParams)).toEqual({ make: 'Polaris', model: 'Slingshot R', modelYear: '2016' });
   });
 
+  test("uses NHTSA's own name for catalogue models, e.g. a Harley's model code", async () => {
+    fakeNhtsa(200, NO_RECALLS);
+    const glide = await addBike(alice, { type: 'motorcycle', make: 'Harley-Davidson', model: 'Street Glide Special', year: 2022 });
+    const res = await request(app).get(`/api/recalls/${glide}`).set(alice).expect(200);
+    expect(Object.fromEntries(calls[0].searchParams)).toEqual({ make: 'HARLEY-DAVIDSON', model: 'FLHXS', modelYear: '2022' });
+    // The rider still sees the name they know.
+    expect(res.body.vehicle).toEqual({ make: 'Harley-Davidson', model: 'Street Glide Special', year: 2022 });
+  });
+
   test('returns the recalls in a tidy shape', async () => {
     fakeNhtsa(200, TWO_RECALLS);
     const res = await request(app).get(`/api/recalls/${slingshotId}`).set(alice);

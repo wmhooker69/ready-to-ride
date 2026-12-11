@@ -3,7 +3,7 @@ import { AuthProvider } from './auth/AuthContext.jsx';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
-import Tasks from './pages/Tasks.jsx';
+import Maintenance from './pages/Maintenance.jsx';
 import Items from './pages/Items.jsx';
 import BikeList from './pages/BikeList.jsx';
 import NewBike from './pages/NewBike.jsx';
@@ -23,7 +23,9 @@ export default function App() {
             <Route path="/bikes" element={<BikeList />} />
             <Route path="/bikes/new" element={<NewBike />} />
             <Route path="/bikes/:id/edit" element={<EditBike />} />
-            <Route path="/tasks" element={<Tasks />} />
+            <Route path="/maintenance" element={<Maintenance />} />
+            {/* The old Tasks page became Maintenance records. */}
+            <Route path="/tasks" element={<Navigate to="/maintenance" replace />} />
             <Route path="/items" element={<Items />} />
           </Route>
 

@@ -220,8 +220,24 @@ Anyone else gets 403 "Only admins can do that." The admin check reads the role f
                 "consequence": "...", "remedy": "...", "reportDate": "2018-11-15" }] }
 ```
 
-- NHTSA matches the model name exactly ("Slingshot R" finds recalls; "Slingshot" alone may not), so the bike's model should be written as the manufacturer names it.
+- NHTSA matches the model name exactly ("Slingshot R" finds recalls; "Slingshot" alone may not). For vehicles from the drop-down list the route sends NHTSA's own name (Harley-Davidson models go by code, e.g. Street Glide Special is `FLHXS`); anything else is sent as typed.
 - No recalls is `count: 0`. (NHTSA itself says "none" with HTTP 400; the route treats that as a normal answer.)
 - Answers are reused for 12 hours per make, model and year, in memory.
 - If NHTSA fails: 502 "The recall service (NHTSA) is unavailable right now…"; no answer within 8 seconds: 504.
 
+
+## Vehicles and sample maintenance records
+
+No login needed: the same for everyone, nothing personal. The data is in `data/vehicles.js`.
+
+- `GET /api/vehicles`: the make and model drop-downs, `{ makes: [{ make, models: [{ model, type }] }] }`. Harley-Davidson (motorcycles and trikes), Can-Am Spyder and Ryker, Polaris Slingshot, Honda, Yamaha and Ducati.
+- `GET /api/vehicles/maintenance?make=Can-Am&model=Spyder%20RT`: a sample service history, newest first:
+
+```json
+{ "vehicle": { "make": "Can-Am", "model": "Spyder RT", "type": "spyder" },
+  "sample": true,
+  "records": [{ "id": "can-am-spyder-rt-5", "date": "2025-09-13", "odometer": 22100,
+                "service": "Battery replaced", "work": ["..."], "cost": 219.95, "shop": "Can-Am dealer" }] }
+```
+
+The records follow each maker's published service intervals and change with the vehicle: chain, belt or shaft drive, two rear tires on a Harley trike, and Ducati's desmo valve service only where it falls due at 18,000 miles. They are examples, not a real bike's history, and costs are typical dealer prices. Make and model ignore capitals; a vehicle not on the list is 404, and a missing make or model is 400.

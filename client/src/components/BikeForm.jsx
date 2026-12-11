@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { BIKE_TYPES, TEXT_MAX, maxYear, toRequestBody, validateBike } from '../bikes.js';
+import { OTHER, findMake, findModel, useVehicles } from '../vehicles.js';
 
 /**
  * The add/edit bike form. Checks the fields with the same rules as the
@@ -14,6 +15,43 @@ export default function BikeForm({ initialValues, submitLabel, savingLabel, onSu
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false); // blocks a double-submit before re-render
+  const vehicles = useVehicles();
+  // True once the rider picks "Other…", so typing a name that happens to be
+  // listed doesn't flip the field back to the drop-down mid-word.
+  const [otherMake, setOtherMake] = useState(false);
+  const [otherModel, setOtherModel] = useState(false);
+
+  // Make and model: drop-downs from GET /api/vehicles, with "Other…" for
+  // anything not listed. If the list can't be loaded they are plain text
+  // boxes, so the form still works.
+  const makes = vehicles.status === 'ready' ? vehicles.makes : null;
+  const makeEntry = otherMake ? null : findMake(makes, values.make);
+  const modelEntry = otherModel || !makeEntry ? null : findModel(makes, values.make, values.model);
+  const makeChoice = makeEntry ? makeEntry.make : otherMake || values.make !== '' ? OTHER : '';
+  const modelChoice = modelEntry ? modelEntry.model : otherModel || values.model !== '' ? OTHER : '';
+
+  function setField(name, value) {
+    setValues((v) => ({ ...v, [name]: value }));
+    setFieldErrors((errs) => ({ ...errs, [name]: undefined }));
+  }
+
+  function chooseMake(event) {
+    const choice = event.target.value;
+    setOtherMake(choice === OTHER);
+    setOtherModel(false);
+    setValues((v) => ({ ...v, make: choice === OTHER ? '' : choice, model: '' }));
+    setFieldErrors((errs) => ({ ...errs, make: undefined, model: undefined }));
+  }
+
+  // A listed model also says what kind of vehicle it is, so Type is filled in.
+  function chooseModel(event) {
+    const choice = event.target.value;
+    setOtherModel(choice === OTHER);
+    if (choice === OTHER) return setField('model', '');
+    const type = findModel(makes, values.make, choice)?.type;
+    setValues((v) => ({ ...v, model: choice, ...(type ? { type } : {}) }));
+    setFieldErrors((errs) => ({ ...errs, model: undefined, ...(type ? { type: undefined } : {}) }));
+  }
 
   function update(event) {
     const { name, value } = event.target;
@@ -54,11 +92,38 @@ export default function BikeForm({ initialValues, submitLabel, savingLabel, onSu
       </Field>
 
       <div className="form-row">
-        <Field label="Make" error={fieldErrors.make}>
-          <input name="make" placeholder="Can-Am" maxLength={TEXT_MAX} value={values.make} onChange={update} />
+        <Field label="Make" error={fieldErrors.make}
+               hint={vehicles.status === 'error' ? "Couldn't load the list of makes, so type it in" : undefined}>
+          {makes ? (
+            <select name="makeChoice" value={makeChoice} onChange={chooseMake}>
+              <option value="" disabled>Choose a make…</option>
+              {makes.map((m) => <option key={m.make} value={m.make}>{m.make}</option>)}
+              <option value={OTHER}>Other make…</option>
+            </select>
+          ) : vehicles.status === 'loading' ? (
+            <select name="makeChoice" disabled value=""><option value="">Loading makes…</option></select>
+          ) : null}
+          {(!makes && vehicles.status === 'error') || makeChoice === OTHER ? (
+            <input name="make" placeholder="Triumph" maxLength={TEXT_MAX} value={values.make} onChange={update}
+                   aria-label={makes ? 'Make (type it in)' : undefined} />
+          ) : null}
         </Field>
         <Field label="Model" error={fieldErrors.model}>
-          <input name="model" placeholder="Spyder RT" maxLength={TEXT_MAX} value={values.model} onChange={update} />
+          {makeEntry ? (
+            <select name="modelChoice" value={modelChoice} onChange={chooseModel}>
+              <option value="" disabled>Choose a model…</option>
+              {makeEntry.models.map((m) => <option key={m.model} value={m.model}>{m.model}</option>)}
+              <option value={OTHER}>Other model…</option>
+            </select>
+          ) : makes && makeChoice === '' ? (
+            <select name="modelChoice" disabled value=""><option value="">Choose a make first</option></select>
+          ) : vehicles.status === 'loading' ? (
+            <select name="modelChoice" disabled value=""><option value="">Loading models…</option></select>
+          ) : null}
+          {!makeEntry && (makeChoice === OTHER || vehicles.status === 'error') || (makeEntry && modelChoice === OTHER) ? (
+            <input name="model" placeholder="Bonneville T120" maxLength={TEXT_MAX} value={values.model} onChange={update}
+                   aria-label={makeEntry ? 'Model (type it in)' : undefined} />
+          ) : null}
         </Field>
       </div>
 
