@@ -18,7 +18,8 @@ import { runSeasonal } from '../services/seasonal.js';
 //   ?dryRun=true       save and send nothing; reply with what would happen
 //
 // The reply is only counts, never anything about users:
-//   { created, seasonal: null | { campaign, emailed, alreadySent, failed, emailConfigured } }
+//   { created, seasonal: null | { campaign, emailed, alreadySent, failed, emailConfigured, reasons? } }
+//   reasons (only when something failed) counts why, e.g. { "Email service answered 403": 1 }
 //   dry run: { dryRun: true, date, monthly: { wouldCreate },
 //              seasonal: null | { campaign, wouldEmail, alreadySent, emailConfigured } }
 const router = express.Router();

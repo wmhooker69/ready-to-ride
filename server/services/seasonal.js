@@ -69,6 +69,15 @@ export async function runSeasonal({ now = new Date(), dryRun = false, apiBase, c
   const documentsUrl = `${clientBase.replace(/\/+$/, '')}/documents`;
   let emailed = 0;
   let failed = 0;
+  // Why sends failed, counted, e.g. { "Email service answered 403": 1 },
+  // so the job's reply can say what went wrong without naming anyone.
+  const reasons = {};
+  const noteFailure = (error) => {
+    failed += 1;
+    const reason = safeReason(error);
+    reasons[reason] = (reasons[reason] ?? 0) + 1;
+    console.error('Seasonal email failed for one user:', reason);
+  };
   let alreadySent = sent.size;
 
   for (const { user, bikes } of pending) {
@@ -79,8 +88,7 @@ export async function runSeasonal({ now = new Date(), dryRun = false, apiBase, c
       claim = await SeasonalSend.create({ user: user._id, campaign, bikeCount: bikes.length });
     } catch (error) {
       if (error?.code === 11000) { alreadySent += 1; continue; }
-      failed += 1;
-      console.error('Seasonal email failed for one user:', error.message);
+      noteFailure(error);
       continue;
     }
 
@@ -119,10 +127,20 @@ export async function runSeasonal({ now = new Date(), dryRun = false, apiBase, c
     } catch (error) {
       // Not sent: give the claim back so a later run can try again.
       await SeasonalSend.deleteOne({ _id: claim._id }).catch(() => {});
-      failed += 1;
-      console.error('Seasonal email failed for one user:', error.message);
+      noteFailure(error);
     }
   }
 
-  return { campaign, emailed, alreadySent, failed, emailConfigured };
+  return { campaign, emailed, alreadySent, failed, emailConfigured, ...(failed > 0 ? { reasons } : {}) };
+}
+
+// Only messages we wrote ourselves pass through (they never hold an address
+// or a name); anything else becomes a generic reason.
+function safeReason(error) {
+  const message = String(error?.message ?? '');
+  if (/^Email service answered \d{3}$/.test(message)) return message;
+  if (/^Email service did not answer within \d+ seconds$/.test(message)) return message;
+  if (/^Email is not configured/.test(message)) return 'Email is not configured';
+  if (error?.name === 'TypeError' && /fetch failed/i.test(message)) return 'Could not reach the email service';
+  return 'Unexpected error (see the server log)';
 }

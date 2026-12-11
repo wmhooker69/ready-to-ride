@@ -114,7 +114,8 @@ describe('October 1', () => {
     failFor.add('ann@example.com');
     const first = await run('?date=2026-10-01');
     expect(first.status).toBe(500);
-    expect(first.body.seasonal).toMatchObject({ emailed: 0, failed: 1 });
+    expect(first.body.seasonal).toMatchObject({ emailed: 0, failed: 1, reasons: { 'Email service answered 500': 1 } });
+    expect(JSON.stringify(first.body)).not.toMatch(/@/);
     expect(await SeasonalSend.countDocuments()).toBe(0);
     failFor.clear();
     expect((await run('?date=2026-10-01').expect(200)).body.seasonal).toMatchObject({ emailed: 1 });

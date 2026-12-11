@@ -30,7 +30,11 @@ export async function sendEmail({ to, subject, html, text, headers = {} }) {
       signal: controller.signal,
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(`Email service answered ${res.status}`);
+    if (!res.ok) {
+      // Resend's own reason, for the server log only (it can name the address).
+      console.error(`Email service answered ${res.status}: ${data?.name ?? ''} ${data?.message ?? ''}`.trim());
+      throw new Error(`Email service answered ${res.status}`);
+    }
     return data?.id ?? '';
   } catch (error) {
     if (error.name === 'AbortError') throw new Error(`Email service did not answer within ${TIMEOUT_MS / 1000} seconds`);
