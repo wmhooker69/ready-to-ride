@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, isSessionExpired } from '../api.js';
 
 // The bell in the top bar: how many unread notifications there are (the
-// monthly summary, seasonal checklists), and a panel listing them.
+// monthly summary, seasonal checklists, starter reminders), and a panel listing them.
 // GET /api/notifications; POST .../:id/read and .../read-all.
 const when = (iso) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -97,7 +97,7 @@ export default function NotificationBell() {
             </div>
           )}
           {state.status === 'success' && state.notifications.length === 0 && (
-            <p className="muted">No notifications yet. Monthly summaries and seasonal checklists will show up here.</p>
+            <p className="muted">No notifications yet. Reminders, monthly summaries and seasonal checklists will show up here.</p>
           )}
           {state.notifications.length > 0 && (
             <ul className="bell-list">

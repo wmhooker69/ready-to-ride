@@ -78,7 +78,7 @@ export default function AddEvent() {
         <h1>Add a local event</h1>
         <AppNav />
       </header>
-      <p className="muted">Bike nights, group rides and anniversary parties show in Local Events on the <Link to="/">home page</Link> for every rider.</p>
+      <p className="muted">Bike nights, group rides and anniversary parties show in Local Events on the <Link to="/">home page</Link> for every rider. Keep it friendly: posts with profanity, slurs or insults are turned away.</p>
 
       {notice && <p className="success" role="status">{notice}</p>}
       <form onSubmit={submit} noValidate className="event-form">

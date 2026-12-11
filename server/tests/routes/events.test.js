@@ -103,3 +103,23 @@ test('deleting an account deletes its events', async () => {
   await request(app).delete('/users/me').set(ann.auth).send({ password: 'correct-horse-battery' }).expect(200);
   expect(await Event.countDocuments()).toBe(0);
 });
+
+test('no profanity, slurs or insults in any text field; real names pass', async () => {
+  const msg = (field) => `${field}: Please keep it friendly: no profanity, slurs or insults.`;
+  for (const [extra, field] of [
+    [{ title: 'Sh1t show ride' }, 'Event name'],
+    [{ title: 'F*ck it Friday' }, 'Event name'],
+    [{ title: 'No idiots allowed' }, 'Event name'],
+    [{ venue: 'Dumbass Saloon' }, 'Place'],
+    [{ city: 'fuuuck' }, 'City'],
+    [{ link: 'https://example.com/bitch-ride' }, 'Link'],
+  ]) {
+    const res = await request(app).post('/api/events').set(ann.auth).send(good(extra));
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe(msg(field));
+  }
+  expect(await Event.countDocuments()).toBe(0);
+  for (const venue of ["Dick's Sporting Goods", 'Cockburn Harley-Davidson', 'Shitake Grill', 'Hancock County Fairgrounds']) {
+    await request(app).post('/api/events').set(ann.auth).send(good({ venue, city: 'Middlesex' })).expect(201);
+  }
+});

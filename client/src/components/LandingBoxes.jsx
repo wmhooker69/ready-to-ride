@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth.js';
 import { api } from '../api.js';
 import { US_STATES } from '../data/states.js';
 import { dateRange, RALLIES_CHECKED, upcomingRallies } from '../data/rallies.js';
@@ -49,6 +50,16 @@ function ShowAll({ total, open, onToggle, noun }) {
   );
 }
 
+// Logged out, the link explains that posting needs an account and comes
+// back to the form after logging in or signing up.
+export const ADD_EVENT_REASON = 'Log in or create a free account to post a local event.';
+function AddEventLink() {
+  const { isLoggedIn } = useAuth();
+  return isLoggedIn
+    ? <Link className="box-action" to="/events/new">Add an event</Link>
+    : <Link className="box-action" to="/login" state={{ from: '/events/new', reason: ADD_EVENT_REASON }}>Add an event</Link>;
+}
+
 export function LocalEvents({ state, onStateChange }) {
   const [result, setResult] = useState({ status: 'loading', events: [] });
   const [attempt, setAttempt] = useState(0);
@@ -68,7 +79,7 @@ export function LocalEvents({ state, onStateChange }) {
   return (
     <Box id="events-heading" title="Local Events" icon="📍"
          intro="Bike nights, group rides and anniversary parties, posted by riders."
-         footer={<Link className="box-action" to="/events/new">Add an event</Link>}>
+         footer={<AddEventLink />}>
       <label className="state-pick">
         <span>Show events in</span>
         <select value={state} onChange={(e) => onStateChange(e.target.value)} aria-label="Show events in">

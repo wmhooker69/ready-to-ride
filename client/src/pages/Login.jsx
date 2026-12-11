@@ -54,7 +54,7 @@ export default function Login() {
         <section className="card auth-card" aria-labelledby="login-heading">
           <h1 id="login-heading">Welcome back</h1>
           <p className="auth-lead">Log in to see your garage, maintenance records and recalls.</p>
-          {state?.from && !error && <p className="muted" role="status">Log in to continue.</p>}
+          {state?.from && !error && <p className="muted" role="status">{state.reason ?? 'Log in to continue.'}</p>}
           <form onSubmit={handleSubmit} noValidate>
             <label>
               Email
@@ -76,7 +76,7 @@ export default function Login() {
             </button>
           </form>
           <p className="muted switch">
-            New here? <Link to="/signup" state={state?.from ? { from: state.from } : undefined}>Create an account</Link>
+            New here? <Link to="/signup" state={state?.from ? { from: state.from, reason: state.reason } : undefined}>Create an account</Link>
           </p>
         </section>
       </main>

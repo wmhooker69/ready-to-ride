@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 // A message in a rider's in-app inbox, e.g. the monthly summary made by
 // POST /api/jobs/monthly.
-export const NOTIFICATION_TYPES = ['monthly', 'seasonal'];
+export const NOTIFICATION_TYPES = ['monthly', 'seasonal', 'reminder'];
 export const NOTIFICATION_LEVELS = ['info', 'warning', 'danger'];
 
 const notificationSchema = new mongoose.Schema(
@@ -26,7 +26,7 @@ const notificationSchema = new mongoose.Schema(
     type: {
       type: String,
       required: [true, 'Type is required'],
-      enum: { values: NOTIFICATION_TYPES, message: 'Type must be monthly or seasonal' },
+      enum: { values: NOTIFICATION_TYPES, message: 'Type must be monthly, seasonal or reminder' },
     },
     level: {
       type: String,

@@ -347,7 +347,7 @@ Other routes:
 - **Opt-in:** `PUT /users/me/preferences {"seasonalEmails": true|false}`. Seasonal emails are off by default.
 - **Unsubscribe:** `GET`/`POST /api/email/unsubscribe?u=&t=`. The link is signed, and no login is needed. `GET` shows a button; `POST`, which is also the mail app's one-click unsubscribe, turns the emails off.
 - **Notifications (the bell):**
-  - `GET /api/notifications` returns `{unread, notifications}`, newest 30.
+  - `GET /api/notifications` returns `{unread, notifications}`, newest 30. The first time, it also adds two starter reminders, **Check tires** and **Check battery** (type `reminder`, link `/maintenance`), once per rider. They're placeholders, kept in `services/starterNotes.js`.
   - `POST /api/notifications/:id/read` marks one as read.
   - `POST /api/notifications/read-all` marks them all as read.
 
@@ -392,6 +392,7 @@ Tests replace Twilio with a fake `fetch`, so no texts are ever sent.
 
 Riders post bike nights, group rides, anniversary parties and other events for the landing page's Local Events box. Mounted at `/api/events`:
 
+- Event name, place, city and link are checked for profanity, slurs and insults, including disguised spellings like `sh1t`. A post that fails gets 400 with, for example, `Event name: Please keep it friendly: no profanity, slurs or insults.` The word list comes from the [obscenity](https://www.npmjs.com/package/obscenity) library plus a few everyday insults, with real names such as Dick's Sporting Goods allowed (`utils/cleanText.js`).
 - `GET /api/events?state=NC` (no login): upcoming events, soonest first, at most 50. The reply never says who posted an event.
 - `GET /api/events/mine`: the events you posted.
 - `POST /api/events {title, kind, date, time?, venue, city, state, link?}`

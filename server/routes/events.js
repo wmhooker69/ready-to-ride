@@ -8,6 +8,7 @@ import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
 import { DAY_PATTERN, isoDay, parseDay } from '../utils/dates.js';
 import { US_STATES } from '../data/states.js';
+import { CLEAN_MESSAGE, isClean } from '../utils/cleanText.js';
 
 // Local events riders post for each other (the landing page's Local
 // Events box). Mounted at /api/events:
@@ -16,6 +17,7 @@ import { US_STATES } from '../data/states.js';
 //   POST   /api/events            post one (login)
 //   DELETE /api/events/:id        delete one you posted (admins: any)
 // Nobody's account details are shown: the public list has no poster.
+// Text is checked for profanity, slurs and insults (utils/cleanText.js).
 const router = express.Router();
 
 export const MAX_UPCOMING_PER_RIDER = 20; // keeps one account from flooding the list
@@ -65,7 +67,9 @@ const text = (field, label, max, { optional = false } = {}) => {
   else rule = rule.exists({ values: 'null' }).withMessage(`${label} is required`).bail();
   rule = rule.isString().withMessage(`${label} must be text`).bail().trim();
   if (!optional) rule = rule.notEmpty().withMessage(`${label} is required`).bail();
-  return rule.isLength({ max }).withMessage(`${label} must be ${max} characters or fewer`);
+  return rule.isLength({ max }).withMessage(`${label} must be ${max} characters or fewer`).bail()
+    // Everyone sees these on the home page: no profanity, slurs or insults.
+    .custom(isClean).withMessage(`${label}: ${CLEAN_MESSAGE}`);
 };
 
 router.post(
@@ -87,7 +91,8 @@ router.post(
       .isIn(Object.keys(US_STATES)).withMessage('Choose a state'),
     body('link').optional({ values: 'falsy' }).isString().bail().trim()
       .isLength({ max: 300 }).withMessage('Link must be 300 characters or fewer').bail()
-      .isURL({ protocols: ['https', 'http'], require_protocol: true }).withMessage('Link must be a web address starting with https://'),
+      .isURL({ protocols: ['https', 'http'], require_protocol: true }).withMessage('Link must be a web address starting with https://').bail()
+      .custom(isClean).withMessage(`Link: ${CLEAN_MESSAGE}`),
   ], { message: 'Send only title, kind, date, time, venue, city, state and link.' }),
   validate,
   async (req, res) => {

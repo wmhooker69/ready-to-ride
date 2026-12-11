@@ -4,6 +4,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../../app.js';
 import Notification from '../../models/Notification.js';
 import User from '../../models/User.js';
+import { ensureStarterNotes } from '../../services/starterNotes.js';
 
 // Throwaway MongoDB: never touches real data.
 let mongo;
@@ -31,6 +32,11 @@ beforeEach(async () => {
   await Promise.all(collections.map((c) => c.deleteMany({})));
   ann = await rider('ann@example.com');
   bob = await rider('bob@example.com');
+  // Start each rider with the starter reminders already there and read, so
+  // the counts below are about the notes each test makes.
+  await ensureStarterNotes(ann.id);
+  await ensureStarterNotes(bob.id);
+  await Notification.updateMany({}, { readAt: new Date() });
 });
 
 test('lists your own, newest first, with the unread count', async () => {
@@ -40,7 +46,7 @@ test('lists your own, newest first, with the unread count', async () => {
   await note(bob.id, 4);
   const res = await request(app).get('/api/notifications').set(ann.auth).expect(200);
   expect(res.body.unread).toBe(2);
-  expect(res.body.notifications.map((n) => n.title)).toEqual(['Note 3', 'Note 2', 'Note 1']);
+  expect(res.body.notifications.filter((n) => n.type !== 'reminder').map((n) => n.title)).toEqual(['Note 3', 'Note 2', 'Note 1']);
   expect(Object.keys(res.body.notifications[0]).sort()).toEqual(['_id', 'body', 'createdAt', 'level', 'link', 'readAt', 'title', 'type']);
 });
 
@@ -74,4 +80,17 @@ test("someone else's: 404 and unchanged; no login 401; bad id 400", async () => 
   expect((await Notification.findById(n._id)).readAt).toBeNull();
   expect((await request(app).get('/api/notifications')).status).toBe(401);
   expect((await request(app).post('/api/notifications/nope/read').set(ann.auth)).body.message).toBe('Notification id is not valid');
+});
+
+test('starter reminders: Check tires and Check battery, once per rider, stay read', async () => {
+  await Notification.deleteMany({});
+  const first = await request(app).get('/api/notifications').set(ann.auth).expect(200);
+  expect(first.body.unread).toBe(2);
+  expect(first.body.notifications.map((n) => n.title).sort()).toEqual(['Check battery', 'Check tires']);
+  expect(first.body.notifications.every((n) => n.type === 'reminder' && n.link === '/maintenance')).toBe(true);
+  await Promise.all([1, 2, 3].map(() => request(app).get('/api/notifications').set(ann.auth).expect(200)));
+  expect(await Notification.countDocuments({ user: ann.id })).toBe(2);
+  await request(app).post('/api/notifications/read-all').set(ann.auth).expect(200);
+  expect((await request(app).get('/api/notifications').set(ann.auth)).body.unread).toBe(0);
+  expect(await Notification.countDocuments({ user: bob.id })).toBe(0);
 });

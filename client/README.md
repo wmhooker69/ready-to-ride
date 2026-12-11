@@ -8,7 +8,7 @@ A React frontend for [first-server](https://github.com/wmhooker69/first-server):
 - **Landing page boxes and weather** (all on `/`):
   - **Log in** and **Create account** sit in the header's top-right corner.
   - Three boxes sit under the banner, side by side and centered from 960px wide, stacked on phones:
-    - **Local Events:** bike nights, group rides and anniversary parties posted by riders. Read with `GET /api/events?state=` (no login needed); post at `/events/new`. The state filter is remembered on this device.
+    - **Local Events:** bike nights, group rides and anniversary parties posted by riders. Read with `GET /api/events?state=` (no login needed); post at `/events/new`. Logged out, **Add an event** goes to log in (or sign up) with a note saying why, then back to the form. Posts with profanity, slurs or insults are refused by the server. The state filter is remembered on this device.
     - **Motorcycle Rallies:** from `src/data/rallies.js`. Dates were checked on the official sites on Dec 11, 2026; rallies with no announced dates say "usually …". Past rallies drop off by themselves. Rallies in your state come first.
     - **Ride Challenges:** from `src/data/challenges.js`, for example the Four Corners Tour (SCMA), Tail of the Dragon, Back of the Dragon and the Overseas Highway to Key West.
   - **Current weather** is at the bottom, for "Use my location" or a city search. It comes from Open-Meteo straight from the browser, with no key, and positions are rounded to about 1 km. It also shows a riding note. Searching a US city sets the Local Events state if none is chosen yet.

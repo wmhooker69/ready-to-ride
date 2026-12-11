@@ -61,6 +61,7 @@ export default function Signup() {
         <section className="card auth-card" aria-labelledby="signup-heading">
           <h1 id="signup-heading">Create your account</h1>
           <p className="auth-lead">Free. Add your bikes and keep every service, reminder and recall in one place.</p>
+          {state?.reason && <p className="muted" role="status">{state.reason}</p>}
           <form onSubmit={handleSubmit} noValidate>
             <Field label="Display name" error={fieldErrors.displayName}>
               <input name="displayName" autoComplete="nickname" maxLength={NAME_MAX} value={values.displayName}
@@ -90,7 +91,7 @@ export default function Signup() {
             </button>
           </form>
           <p className="muted switch">
-            Already have an account? <Link to="/login" state={state?.from ? { from: state.from } : undefined}>Log in</Link>
+            Already have an account? <Link to="/login" state={state?.from ? { from: state.from, reason: state.reason } : undefined}>Log in</Link>
           </p>
         </section>
       </main>
