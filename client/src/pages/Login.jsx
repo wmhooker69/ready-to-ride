@@ -67,7 +67,9 @@ export default function Login() {
                      onChange={(e) => setPassword(e.target.value)} disabled={submitting} />
             </label>
 
-            {error && <p className="error" role="alert">{error}</p>}
+            <p className="forgot"><Link to="/forgot-password">Forgot password?</Link></p>
+
+          {error && <p className="error" role="alert">{error}</p>}
 
             <button type="submit" disabled={submitting} aria-busy={submitting}>
               {submitting ? 'Logging in…' : 'Log in'}

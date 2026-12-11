@@ -41,6 +41,21 @@ const userSchema = new mongoose.Schema(
       },
       default: 'user',
     },
+    // Mobile number for resetting a forgotten password by text, stored as
+    // E.164 (+19105551234; see utils/phone.js). Optional, and no two
+    // accounts share one.
+    phone: {
+      type: String,
+      default: undefined,
+      match: [/^\+[1-9]\d{7,14}$/, 'Phone must be stored like +19105551234'],
+    },
+    // Goes up by one when the password is reset, which logs out every
+    // device still holding an older login token (see middleware/auth.js).
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     // Seasonal emails (October winterizing, March de-winterizing). Off until
     // the rider turns them on; the unsubscribe link turns them off.
     seasonalEmails: {
@@ -55,6 +70,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform: (doc, ret) => {
         delete ret.passwordHash;
+        delete ret.tokenVersion;
         return ret;
       },
     },
@@ -70,6 +86,9 @@ userSchema.statics.hashPassword = function hashPassword(plain) {
 userSchema.methods.checkPassword = function checkPassword(plain) {
   return bcrypt.compare(plain, this.passwordHash);
 };
+
+// Unique only among accounts that have a phone.
+userSchema.index({ phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: 'string' } } });
 
 const User = mongoose.model('User', userSchema);
 

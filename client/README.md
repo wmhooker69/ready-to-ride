@@ -7,6 +7,11 @@ A React frontend for [first-server](https://github.com/wmhooker69/first-server):
 - **Landing page** (`/`): the public front page, built from the profile page. It has the header banner, "Keep every ride road-ready." with **Create a free account** and **Log in** (or **Go to my garage** when logged in), what RideReady does, About Me with a photo, the quote, and a footer. Images are in `public/images/`.
 - **Day/night mode**: the moon/sun button in the header of every page, public and logged-in. The choice is saved in `localStorage` (`theme`). With no saved choice it follows the system setting, live. An inline script in `index.html` sets `data-theme` before the first paint, so the wrong colors never flash. `src/theme.js` handles the toggle. Every color in `src/index.css` is a variable, and `:root[data-theme="dark"]` swaps them all.
 - **Sign up** (`/signup`, "Create your account"; same header and banner as the landing page): display name, email and password, checked with the same rules as the server before sending.
+- **Forgot password** (`/forgot-password`, linked under the password box on Log in):
+  1. The rider enters the mobile number on their account and gets a 6-digit code by text.
+  2. They enter the code and a new password, and are logged in to the garage. Every other device is logged out.
+
+  Riders add or change the number at signup (optional) or under **Phone for password reset** in My garage. Changing it there needs their password.
 - **Log in** (`/login`, "Welcome back"; same header and banner): saves the server's JWT in `localStorage` and goes to your tasks. Wrong details show "Invalid email or password" and keep the email you typed.
 - **My garage** (`/bikes`): your motorcycles, Can-Am Spyders, Polaris Slingshots and trikes, with Edit and Delete (asks first). Each card shows a drawing of its type on the right (`src/components/VehicleIcon.jsx`): a motorcycle, a trike with two rear wheels, a Spyder or a Slingshot with two front wheels. These are original drawings, not brand logos. Login and signup land here.
 - **Add / edit a bike** (`/bikes/new`, `/bikes/:id/edit`): type, make, model, year, plus optional nickname, VIN and odometer. Checked with the same rules as the server before sending (`src/bikes.js`); the server's `{ message }` is shown if it still refuses. Another rider's bike, or a made-up id, shows "Bike not found".

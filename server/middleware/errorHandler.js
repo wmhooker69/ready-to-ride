@@ -2,6 +2,8 @@ import multer from 'multer';
 import { MAX_IMAGE_BYTES } from './upload.js';
 import { HttpError } from '../utils/httpError.js';
 
+export const PHONE_TAKEN = 'That phone number is already on another account.';
+
 // Central error handler: must be registered after all routes. Express
 // recognizes it by its four arguments. Every error in the API ends up here
 // and every reply has the same shape:
@@ -78,6 +80,7 @@ function describe(err) {
   // same email at the same moment.
   if (err.code === 11000) {
     const field = Object.keys(err.keyValue ?? {})[0];
+    if (field === 'phone') return { status: 409, message: PHONE_TAKEN };
     return { status: 409, message: field === 'email' ? 'Email already registered.' : 'That record already exists.' };
   }
 

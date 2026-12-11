@@ -11,7 +11,9 @@ import { AuthContext } from './authContextObject.js';
 // 'expired' (the server refused the token), or null.
 //
 //   await login(email, password)                  -> the user, or throws ApiError
-//   await signup({ displayName, email, password }) -> the user, or throws ApiError
+//   await signup({ displayName, email, password, phone }) -> the user, or throws ApiError
+//   await requestResetCode(phone)                 -> the server's message (a code is texted)
+//   await resetPassword({ phone, code, password }) -> the user (logged in), or throws ApiError
 //   logout()
 
 // The user ({ id, email, displayName, role }) is saved next to the token so
@@ -100,14 +102,30 @@ export function AuthProvider({ children }) {
   );
 
   const signup = useCallback(
-    async ({ displayName, email, password }) =>
-      startSession(await api('/api/auth/signup', { method: 'POST', auth: false, body: { displayName, email, password } })),
+    async ({ displayName, email, password, phone }) =>
+      startSession(await api('/api/auth/signup', {
+        method: 'POST',
+        auth: false,
+        body: { displayName, email, password, ...(phone ? { phone } : {}) },
+      })),
+    [startSession]
+  );
+
+  // Forgotten password: text a code to the account's phone...
+  const requestResetCode = useCallback(
+    async (phone) => (await api('/api/auth/forgot-password', { method: 'POST', auth: false, body: { phone } }))?.message,
+    []
+  );
+  // ...then the code and a new password log the rider straight in.
+  const resetPassword = useCallback(
+    async ({ phone, code, password }) =>
+      startSession(await api('/api/auth/reset-password', { method: 'POST', auth: false, body: { phone, code, password } })),
     [startSession]
   );
 
   const value = useMemo(
-    () => ({ user: session?.user ?? null, isLoggedIn: session !== null, endedBy, login, signup, logout }),
-    [session, endedBy, login, signup, logout]
+    () => ({ user: session?.user ?? null, isLoggedIn: session !== null, endedBy, login, signup, logout, requestResetCode, resetPassword }),
+    [session, endedBy, login, signup, logout, requestResetCode, resetPassword]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

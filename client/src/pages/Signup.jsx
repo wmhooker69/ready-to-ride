@@ -10,7 +10,7 @@ export default function Signup() {
   const { state } = useLocation();
   const destination = state?.from ?? '/bikes';
 
-  const [values, setValues] = useState({ displayName: '', email: '', password: '' });
+  const [values, setValues] = useState({ displayName: '', email: '', password: '', phone: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -38,11 +38,11 @@ export default function Signup() {
     setSubmitting(true);
     try {
       // Signup logs the new rider straight in.
-      await signup({ displayName: values.displayName.trim(), email: values.email.trim(), password: values.password });
+      await signup({ displayName: values.displayName.trim(), email: values.email.trim(), password: values.password, phone: values.phone.trim() });
       navigate(destination, { replace: true });
     } catch (err) {
       // 409: put the message next to the email field, where the fix is.
-      if (err.status === 409) setFieldErrors({ email: err.message });
+      if (err.status === 409) setFieldErrors(/phone/i.test(err.message) ? { phone: err.message } : { email: err.message });
       else setError(err.message); // always a friendly sentence from api.js
       inFlight.current = false;
       setSubmitting(false);
@@ -71,7 +71,13 @@ export default function Signup() {
                      onChange={update} disabled={submitting} />
             </Field>
 
-            {error && <p className="error" role="alert">{error}</p>}
+            <Field label="Mobile phone (optional)" error={fieldErrors.phone}
+                 hint="Only used to text you a code if you forget your password.">
+            <input name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="910-555-1234"
+                   value={values.phone} onChange={update} disabled={submitting} />
+          </Field>
+
+          {error && <p className="error" role="alert">{error}</p>}
 
             <button type="submit" disabled={submitting} aria-busy={submitting}>
               {submitting ? 'Creating account…' : 'Sign up'}

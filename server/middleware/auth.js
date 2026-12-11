@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import User from '../models/User.js';
 import { HttpError } from '../utils/httpError.js';
 
 // Protects a route: only requests with a valid login token get through.
@@ -7,7 +9,7 @@ import { HttpError } from '../utils/httpError.js';
 // from POST /api/auth/login or /api/auth/signup. On success the logged-in
 // user's id is put on req.userId for the route to use. Every failure goes
 // to the central error handler as a 401 { message }.
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const header = req.get('Authorization');
 
   if (!header) {
@@ -41,6 +43,21 @@ export function requireAuth(req, res, next) {
   // The auth routes put the user's id in the token's "sub" (subject) claim.
   if (typeof payload.sub !== 'string' || payload.sub === '') {
     return next(new HttpError(401, 'Your login token is not valid. Please log in again.'));
+  }
+
+  // A password reset bumps the user's tokenVersion, so a token made before
+  // it (say, on a stolen phone) stops working. Tokens from before this
+  // check existed have no "v" and count as version 0.
+  if (mongoose.isValidObjectId(payload.sub)) {
+    let user;
+    try {
+      user = await User.findById(payload.sub).select('tokenVersion').lean();
+    } catch (error) {
+      return next(error);
+    }
+    if (user && (user.tokenVersion ?? 0) !== (payload.v ?? 0)) {
+      return next(new HttpError(401, 'Your password was changed. Please log in again.'));
+    }
   }
 
   req.userId = payload.sub;

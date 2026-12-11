@@ -11,6 +11,8 @@ import Notification from '../models/Notification.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
+import { PHONE_TAKEN } from '../middleware/errorHandler.js';
+import { normalizePhone, PHONE_MESSAGE } from '../utils/phone.js';
 
 // User routes. Mounted at /users in app.js. Every route needs a login token.
 //
@@ -76,6 +78,33 @@ router.put(
   async (req, res) => {
     const user = await currentUser(req);
     user.seasonalEmails = req.body.seasonalEmails;
+    await user.save();
+    res.json(user);
+  },
+);
+
+// Your mobile number, for resetting a forgotten password by text.
+// Body: { phone, password }; phone "" removes it. Needs your password, so a
+// borrowed, logged-in phone can't quietly switch the number to its own.
+router.put(
+  '/me/phone',
+  checkExact([
+    body('phone').isString().withMessage(PHONE_MESSAGE).bail()
+      .custom((value) => value.trim() === '' || normalizePhone(value) !== null).withMessage(PHONE_MESSAGE),
+    body('password').isString().withMessage('Enter your password to change your phone number.').bail()
+      .notEmpty().withMessage('Enter your password to change your phone number.'),
+  ], { message: 'Send only phone and password.' }),
+  validate,
+  async (req, res) => {
+    const user = await currentUser(req);
+    if (!(await user.checkPassword(req.body.password))) {
+      throw new HttpError(403, 'That password is not correct.');
+    }
+    const phone = req.body.phone.trim() === '' ? undefined : normalizePhone(req.body.phone);
+    if (phone && (await User.exists({ phone, _id: { $ne: user._id } }))) {
+      throw new HttpError(409, PHONE_TAKEN);
+    }
+    user.phone = phone;
     await user.save();
     res.json(user);
   },

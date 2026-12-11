@@ -540,6 +540,16 @@ button.secondary.small { width: auto; }
 .bell-link { min-height: var(--tap); display: inline-flex; align-items: center; padding: 0 14px; font-weight: 600; }
 .email-prefs { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 .email-prefs p { margin: 8px 0 0; }
+.phone-setting { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.phone-setting h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.phone-setting > .muted { margin: 0 0 4px; }
+.phone-setting .success { margin: 8px 0 0; }
+.phone-form { margin-top: 8px; }
+
+/* Log in: "Forgot password?" under the password box. */
+.forgot { margin: -6px 0 0; text-align: right; }
+.forgot a { display: inline-flex; align-items: center; min-height: var(--tap); font-size: 0.9rem; }
+.reset-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 10px; }
 
 /* ---- Day/night toggle (top bar on every page) ------------------------------ */
 

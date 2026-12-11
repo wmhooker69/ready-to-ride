@@ -350,3 +350,23 @@ Other routes:
   - `GET /api/notifications` returns `{unread, notifications}`, newest 30.
   - `POST /api/notifications/:id/read` marks one as read.
   - `POST /api/notifications/read-all` marks them all as read.
+
+## Forgotten password: reset by text
+
+A rider can add a mobile number, either at signup (`phone` is optional) or later with `PUT /users/me/phone {phone, password}`. Changing the number needs the current password, and `""` removes it. Numbers are stored as `+19105551234`, and no two accounts share one.
+
+1. `POST /api/auth/forgot-password {phone}`
+   - If an account has that number, Twilio Verify texts it a 6-digit code.
+   - The reply is the same whether or not the number has an account, and it comes back at the same speed, so this can't be used to find out which numbers are registered.
+2. `POST /api/auth/reset-password {phone, code, password}`
+   - With the right code, it sets the new password and replies `{token, user}`, which logs that device in.
+   - It also ends every older login: `tokenVersion` goes up by one, and `middleware/auth.js` refuses tokens made before the reset with "Your password was changed. Please log in again."
+   - A wrong, expired or used-up code, or a number with no account, all get the same 400.
+
+Codes expire after 10 minutes and allow 5 tries; Twilio enforces both, so codes are never stored here.
+
+Rate limits per IP address: 3 code requests per 15 minutes, and 10 reset attempts per 15 minutes.
+
+Settings: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` (see `.env.example`). Without them, both routes answer 503 "Resetting a password by text isn't set up on this server yet."
+
+Tests replace Twilio with a fake `fetch`, so no texts are ever sent.
