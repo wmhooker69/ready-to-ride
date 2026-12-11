@@ -5,6 +5,7 @@ import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
 import Maintenance from './pages/Maintenance.jsx';
 import PartsSpecs from './pages/PartsSpecs.jsx';
+import Documents from './pages/Documents.jsx';
 import BikeList from './pages/BikeList.jsx';
 import NewBike from './pages/NewBike.jsx';
 import EditBike from './pages/EditBike.jsx';
@@ -26,6 +27,8 @@ export default function App() {
             <Route path="/maintenance" element={<Maintenance />} />
             {/* The old Tasks page became Maintenance records. */}
             <Route path="/tasks" element={<Navigate to="/maintenance" replace />} />
+            <Route path="/documents" element={<Documents />} />
+            <Route path="/documents/:id" element={<Documents />} />
             <Route path="/parts" element={<PartsSpecs />} />
             {/* The old Items page became Parts & specs. */}
             <Route path="/items" element={<Navigate to="/parts" replace />} />

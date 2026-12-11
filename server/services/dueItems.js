@@ -24,6 +24,7 @@ export const STATUSES = ['expired', 'urgent', 'soon']; // most serious first
 const RANK = Object.fromEntries(STATUSES.map((s, i) => [s, i]));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_RULES = { soonDays: SOON_DAYS, soonMiles: SOON_MILES, urgentDays: URGENT_DAYS };
 
 // Midnight UTC of the day `date` falls on.
 const dayStart = (date) => {
@@ -57,42 +58,59 @@ function statusFor({ daysLeft, milesLeft = null }, { soonDays, soonMiles, urgent
   return null;
 }
 
-// One task, as a due item, or null when it isn't due yet.
-export function taskDueItem(task, bike, now, rules) {
+// When a task falls due, whether or not that's soon. status is 'ok' when
+// it isn't inside the window yet. Used for the schedule screens.
+export function taskDue(task, bike, now = new Date(), rules = DEFAULT_RULES) {
   const dueDate = addMonths(task.lastDoneDate, task.intervalMonths);
   const dueOdometer = task.lastDoneOdometer + task.intervalMiles;
   const daysLeft = daysBetween(now, dueDate);
-  const milesLeft = dueOdometer - (bike.odometer ?? 0);
-  const status = statusFor({ daysLeft, milesLeft }, rules);
-  if (!status) return null;
+  const milesLeft = dueOdometer - (bike?.odometer ?? 0);
+  return {
+    dueDate: isoDay(dueDate),
+    dueOdometer,
+    daysLeft,
+    milesLeft,
+    status: statusFor({ daysLeft, milesLeft }, rules) ?? 'ok',
+  };
+}
+
+// The same for a document: days until it expires, and its status.
+export function documentDue(doc, now = new Date(), rules = DEFAULT_RULES) {
+  const daysLeft = daysBetween(now, doc.expiresOn);
+  return { dueDate: isoDay(doc.expiresOn), daysLeft, status: statusFor({ daysLeft }, rules) ?? 'ok' };
+}
+
+// One task, as a due item, or null when it isn't due yet.
+export function taskDueItem(task, bike, now, rules) {
+  const due = taskDue(task, bike, now, rules);
+  if (due.status === 'ok') return null;
   return {
     kind: 'task',
     id: String(task._id),
     title: task.title,
     bike: { id: String(bike._id), name: bikeName(bike) },
-    status,
-    dueDate: isoDay(dueDate),
-    daysLeft,
-    dueOdometer,
-    milesLeft,
+    status: due.status,
+    dueDate: due.dueDate,
+    daysLeft: due.daysLeft,
+    dueOdometer: due.dueOdometer,
+    milesLeft: due.milesLeft,
     link: '/maintenance',
   };
 }
 
 // One document, as a due item, or null when it isn't expiring yet.
 export function documentDueItem(doc, bike, now, rules) {
-  const daysLeft = daysBetween(now, doc.expiresOn);
-  const status = statusFor({ daysLeft }, rules);
-  if (!status) return null;
+  const due = documentDue(doc, now, rules);
+  if (due.status === 'ok') return null;
   return {
     kind: 'document',
     id: String(doc._id),
     title: doc.title,
     documentKind: doc.kind,
     bike: bike ? { id: String(bike._id), name: bikeName(bike) } : null,
-    status,
-    dueDate: isoDay(doc.expiresOn),
-    daysLeft,
+    status: due.status,
+    dueDate: due.dueDate,
+    daysLeft: due.daysLeft,
     link: `/documents/${doc._id}`,
   };
 }

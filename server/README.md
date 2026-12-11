@@ -293,3 +293,20 @@ Login required; only your own bikes (someone else's bike is 404 "Bike not found"
 `services` (1 to 20 names, any text), `date` (YYYY-MM-DD, not in the future) and `odometer` (whole miles) are required; `cost`, `shop` and `notes` are optional; anything else is refused. If the odometer is higher than the bike's, the bike's odometer is moved up to it (never down) and the reply has `odometerUpdated: true`. Deleting a bike or an account deletes its records.
 
 `GET /api/vehicles/services?make=&model=` (no login) lists the services to offer on the form, suited to the vehicle; an unknown vehicle gets the full list.
+
+## Maintenance tasks and documents
+
+Login required; only your own (someone else's is 404).
+
+| Method | Path | |
+|---|---|---|
+| GET / POST | `/api/bikes/:bikeId/tasks` | A bike's schedule (most pressing first) / add a task |
+| PUT / DELETE | `/api/bikes/:bikeId/tasks/:taskId` | Change (e.g. new `lastDoneDate` and `lastDoneOdometer` for "done today") / delete |
+| GET / POST | `/api/documents` | Your documents (soonest to expire first) / add one |
+| GET / PUT / DELETE | `/api/documents/:id` | One document |
+
+Task body: `title`, `intervalMiles` (1 to 100,000), `intervalMonths` (1 to 120), `lastDoneOdometer`, `lastDoneDate` (YYYY-MM-DD, not in the future); all required on POST, any on PUT. Each task comes back with `due: { dueDate, dueOdometer, daysLeft, milesLeft, status }`.
+
+Document body: `kind` (registration, insurance, inspection, license, warranty, other), `title`, `expiresOn` (YYYY-MM-DD), and optional `bike` (one of your bike ids, or null). Each comes back with `due: { dueDate, daysLeft, status }`.
+
+`status` is `ok`, `soon`, `urgent` or `expired`, by the same rules as `services/dueItems.js`.

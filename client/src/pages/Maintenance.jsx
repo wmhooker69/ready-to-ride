@@ -4,13 +4,16 @@ import { api, isSessionExpired } from '../api.js';
 import { bikeTitle, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
 import ServiceLog from '../components/ServiceLog.jsx';
+import TaskSchedule from '../components/TaskSchedule.jsx';
 import { findMake, findModel, formatCost, formatDate, useVehicles } from '../vehicles.js';
 
 // /maintenance: the rider's own maintenance records.
 //
-//   ?bike=<id>   one of your bikes: tick the services that were done and
-//                save them to your records; your records are listed below,
-//                with the model's typical schedule (sample) at the bottom.
+//   ?bike=<id>   one of your bikes: its maintenance schedule (recurring
+//                tasks and when each is due), then tick the services that
+//                were done and save them to your records; your records are
+//                listed below, with the model's typical schedule (sample)
+//                at the bottom.
 //   ?make=&model=  no bike chosen: browse a model's sample schedule.
 //
 // The choice lives in the address, so the "Service records" link on a bike
@@ -89,6 +92,7 @@ export default function Maintenance() {
 
       {bike && (
         <>
+          <TaskSchedule key={`tasks-${bike._id}`} bike={bike} />
           <ServiceLog key={bike._id} bike={bike} onOdometerChange={odometerChanged} />
           <SampleSchedule make={bike.make} model={bike.model} />
         </>

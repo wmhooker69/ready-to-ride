@@ -336,7 +336,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: n
 .my-records h2 { margin: 0 0 10px; font-size: 1.1rem; }
 .service-card.mine { border-left-color: var(--green); }
 .record-notes { margin: 6px 0 0; font-size: 0.95rem; white-space: pre-wrap; }
-button.small { min-height: 36px; margin-top: 8px; padding: 0 12px; width: auto; }
+button.small { min-height: var(--tap); margin-top: 8px; padding: 0 14px; width: auto; }
 .sample-schedule { margin-top: 22px; }
 .sample-schedule summary { cursor: pointer; font-weight: 600; min-height: var(--tap); display: flex; align-items: center; }
 .browse-samples { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -349,6 +349,47 @@ button.small { min-height: 36px; margin-top: 8px; padding: 0 12px; width: auto; 
 .bike-services li { font-size: 0.9rem; }
 .bike-services li strong { display: block; }
 .bike-services p { margin: 0 0 6px; font-size: 0.9rem; }
+
+/* ---- Maintenance schedule and documents ----------------------------------- */
+
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.section-head h2 { margin: 0; }
+.section-head button.small { margin-top: 0; }
+.task-schedule { margin-top: 18px; }
+.task-schedule > .muted { margin: 4px 0 10px; }
+.task-list, .doc-list { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+.task-card, .doc-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--green);
+  border-radius: 8px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.task-card h3, .doc-card h2 { margin: 0; font-size: 1rem; }
+.task-card.editing, .doc-card.editing { border-left-color: var(--blue); }
+.status-soon { border-left-color: #c98a00; }
+.status-urgent { border-left-color: #e0560b; }
+.status-expired { border-left-color: var(--red); background: #fffafa; }
+.due-line { margin: 6px 0 2px; font-weight: 600; font-size: 0.95rem; }
+.task-card .muted, .doc-card .muted { margin: 0; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.card-actions button.small { margin-top: 0; }
+button.secondary.small { width: auto; }
+.badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #e6f4ea;
+  color: var(--green);
+}
+.badge-soon { background: #fff4d6; color: #7a5200; }
+.badge-urgent { background: #ffe8d9; color: #9a3a05; }
+.badge-expired { background: #fde2e2; color: var(--red); }
+.task-form, .doc-form { margin-top: 10px; }
 
 /* ---- Forms on other pages -------------------------------------------------- */
 

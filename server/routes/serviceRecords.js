@@ -5,6 +5,7 @@ import ServiceRecord, { COST_MAX, SERVICE_NAME_MAX, SERVICES_MAX } from '../mode
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
+import { isoDay, latestDay, parseDay } from '../utils/dates.js';
 
 // A rider's own service records for one bike. Mounted at
 // /api/bikes/:bikeId/services in app.js:
@@ -18,20 +19,6 @@ const router = express.Router({ mergeParams: true });
 router.use(requireAuth);
 
 const FIELDS = ['services', 'date', 'odometer', 'cost', 'shop', 'notes'];
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-// "2026-12-11" -> a Date at midnight UTC, or null if it isn't a real day
-// (2026-02-30 is refused, not rolled into March).
-function parseDay(text) {
-  if (typeof text !== 'string' || !DATE_PATTERN.test(text)) return null;
-  const date = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text) ? date : null;
-}
-
-// Latest date allowed: tomorrow in UTC, so a rider whose "today" is already
-// tomorrow in UTC (or still yesterday) is never refused for logging today.
-const latestDay = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
-
 const isWholeNumber = (value) => typeof value === 'number' && Number.isInteger(value);
 
 const bikeIdRule = param('bikeId').isMongoId().withMessage('Bike id is not valid');
@@ -107,7 +94,7 @@ async function ownBike(req) {
 
 const toJson = (record) => {
   const r = record.toObject ? record.toObject() : record;
-  return { ...r, date: r.date.toISOString().slice(0, 10) };
+  return { ...r, date: isoDay(r.date) };
 };
 
 router.get('/', bikeIdRule, validate, async (req, res) => {

@@ -11,6 +11,7 @@ export default function AppNav() {
     <nav className="row gap app-nav" aria-label="Main">
       <NavLink to="/bikes">Bikes</NavLink>
       <NavLink to="/maintenance">Maintenance</NavLink>
+      <NavLink to="/documents">Documents</NavLink>
       <NavLink to="/parts">Parts &amp; specs</NavLink>
       <button type="button" className="quiet" onClick={logout}>Log out</button>
     </nav>
