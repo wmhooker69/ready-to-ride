@@ -114,3 +114,64 @@ describe('DELETE /tasks/:id', () => {
     expect(await Task.findById(task._id)).toBeNull();
   });
 });
+
+// Same rules as /api/bikes: another user's task is invisible (404, exactly
+// like a missing one), the owner always comes from the token, and nothing
+// another user sends can change or delete it.
+describe("another user's tasks", () => {
+  let mine;
+  let other;
+  const otherAuth = () => ({ Authorization: `Bearer ${other.token}` });
+  const MISSING_ID = new mongoose.Types.ObjectId().toString();
+
+  beforeEach(async () => {
+    mine = await Task.create({ title: 'Mine', description: 'Private', userId: user.id });
+    other = await signUpAndLogIn('other@example.com', 'Other');
+  });
+
+  it("doesn't show up in their list", async () => {
+    const res = await request(app).get('/tasks').set(otherAuth());
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  it('refuses a ?userId= filter for reading someone else\'s list', async () => {
+    const res = await request(app).get(`/tasks?userId=${user.id}`).set(otherAuth());
+    expect(res.status).toBe(400);
+  });
+
+  it.each([
+    ['get', undefined],
+    ['put', { title: 'Hijacked' }],
+    ['delete', undefined],
+  ])('%s gets the same 404 as a task that does not exist', async (method, body) => {
+    const theirs = await request(app)[method](`/tasks/${mine._id}`).set(otherAuth()).send(body);
+    const missing = await request(app)[method](`/tasks/${MISSING_ID}`).set(otherAuth()).send(body);
+
+    expect(theirs.status).toBe(404);
+    expect(theirs.body).toEqual({ message: 'Task not found' });
+    expect(theirs.body).toEqual(missing.body);
+    expect(JSON.stringify(theirs.body)).not.toMatch(/Private|owner@example/);
+
+    const unchanged = await Task.findById(mine._id);
+    expect(unchanged).not.toBeNull();
+    expect(unchanged.title).toBe('Mine');
+  });
+
+  it('cannot create a task in my name', async () => {
+    const res = await request(app).post('/tasks').set(otherAuth()).send({ title: 'Planted', userId: user.id });
+    expect(res.status).toBe(400);
+    expect(await Task.countDocuments({ userId: user.id })).toBe(1);
+  });
+
+  it('cannot move my task onto their list, even as its owner', async () => {
+    const res = await request(app).put(`/tasks/${mine._id}`).set(auth()).send({ userId: other.id });
+    expect(res.status).toBe(400);
+    expect((await Task.findById(mine._id)).userId.toString()).toBe(user.id);
+  });
+
+  it('the validator no longer offers userId', async () => {
+    const res = await request(app).put(`/tasks/${mine._id}`).set(auth()).send({});
+    expect(res.body.message).toBe('Nothing to update. Send at least one of: title, description, done or priority.');
+  });
+});

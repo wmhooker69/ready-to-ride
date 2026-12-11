@@ -4,14 +4,18 @@ import Task from '../models/Task.js';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 
-// All paths here are relative to where the router is mounted (/tasks in server.js).
+// Task routes. Mounted at /tasks in app.js. Same rules as /api/bikes:
+// every route needs a login token, the owner (userId) always comes from the
+// verified token, never from the request, and every query is filtered by
+// userId: req.userId. So someone else's task gets the same 404 as one that
+// doesn't exist: the API never confirms another user's task is there.
 const router = express.Router();
 
 // Every field a caller may send, and its rule. Anything else in the body
 // (including _id, createdAt, updatedAt, __v) is rejected, not silently dropped,
 // so the caller always knows exactly what was saved.
 const PRIORITIES = ['low', 'medium', 'high'];
-const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority', 'userId'];
+const ALLOWED_FIELDS = ['title', 'description', 'done', 'priority'];
 
 // User fields shown when a task's userId is populated.
 const USER_FIELDS = 'displayName email';
@@ -30,10 +34,10 @@ function validateTask(body, { partial = false } = {}) {
   const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
   if (unknown.length > 0) {
     const label = unknown.length === 1 ? 'Unknown field' : 'Unknown fields';
-    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are title, description, done, priority, and userId.` };
+    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are title, description, done and priority.` };
   }
 
-  const { title, description, done, priority, userId } = body;
+  const { title, description, done, priority } = body;
   const data = {};
 
   // title: required on create; string, 1-200 characters after trimming.
@@ -67,35 +71,20 @@ function validateTask(body, { partial = false } = {}) {
     data.priority = priority;
   }
 
-  // userId: optional; a user's id as text, or null to remove the owner.
-  // Whether that user exists is checked in the route (it needs the database).
-  if (userId !== undefined) {
-    if (userId !== null && (typeof userId !== 'string' || !mongoose.isValidObjectId(userId))) {
-      return { error: 'userId must be a user\'s id (24 characters, from POST /users) or null' };
-    }
-    data.userId = userId;
-  }
-
   if (partial && Object.keys(data).length === 0) {
-    return { error: 'Nothing to update. Send at least one of: title, description, done, priority, or userId.' };
+    return { error: 'Nothing to update. Send at least one of: title, description, done or priority.' };
   }
 
   return { data };
 }
 
-// Returns an error message if data.userId names a user that doesn't exist.
-// Loads the task in the URL and checks it belongs to the logged-in user.
-// Sends 404 if there is no such task, or 403 if someone else owns it (tasks
-// with no owner belong to nobody), and returns null; the route should then
-// stop. Otherwise returns the task. `action` finishes the 403 message.
-async function findOwnedTask(req, res, action) {
-  const task = await Task.findById(req.params.id);
+// Loads the task in the URL, but only if the logged-in user owns it: the
+// owner is part of the query, like /api/bikes. A missing task and someone
+// else's task both get 404 "Task not found" and null (the route then stops).
+async function findOwnedTask(req, res) {
+  const task = await Task.findOne({ _id: req.params.id, userId: req.userId });
   if (!task) {
     res.status(404).json({ message: 'Task not found' });
-    return null;
-  }
-  if (task.userId?.toString() !== req.userId) {
-    res.status(403).json({ message: `You do not have permission to ${action} this task.` });
     return null;
   }
   return task;
@@ -167,7 +156,7 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.get('/:id', requireAuth, async (req, res) => {
   // Ownership is checked before populate replaces userId with the user document.
-  const task = await findOwnedTask(req, res, 'view');
+  const task = await findOwnedTask(req, res);
   if (!task) return;
 
   await task.populate('userId', USER_FIELDS);
@@ -197,9 +186,9 @@ router.post('/', requireAuth, async (req, res) => {
 
 // Updating a task requires a login token; requireAuth runs first.
 router.put('/:id', requireAuth, async (req, res) => {
-  // Only the owner gets past this point; everyone else gets 404 or 403
-  // before their body is even looked at.
-  const task = await findOwnedTask(req, res, 'change');
+  // Only the owner gets past this point; everyone else gets 404 before
+  // their body is even looked at.
+  const task = await findOwnedTask(req, res);
   if (!task) return;
 
   // The owner can't be changed, or a task could be pushed onto someone
@@ -220,7 +209,7 @@ router.put('/:id', requireAuth, async (req, res) => {
 
 // Deleting a task requires a login token; requireAuth runs first.
 router.delete('/:id', requireAuth, async (req, res) => {
-  const task = await findOwnedTask(req, res, 'delete');
+  const task = await findOwnedTask(req, res);
   if (!task) return;
 
   await task.deleteOne();

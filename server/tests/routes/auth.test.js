@@ -237,7 +237,7 @@ describe('protected routes', () => {
     expect(res.body.message).toMatch(/log in/i);
   });
 
-  it("returns 403 when user B deletes user A's task, and the task survives", async () => {
+  it("returns 404 when user B deletes user A's task, and the task survives", async () => {
     const userA = await signUpAndLogIn('a@example.com', 'User A');
     const userB = await signUpAndLogIn('b@example.com', 'User B');
 
@@ -252,10 +252,11 @@ describe('protected routes', () => {
       .delete(`/tasks/${created.body._id}`)
       .set('Authorization', `Bearer ${userB.token}`);
 
-    expect(res.status).toBe(403);
-    expect(res.body).toEqual({ message: 'You do not have permission to delete this task.' });
+    // 404, like a task that doesn't exist: B isn't even told it's there.
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: 'Task not found' });
 
-    // The 403 must mean nothing was written: the task is still there, unchanged.
+    // The 404 must mean nothing was written: the task is still there, unchanged.
     const stillThere = await Task.findById(created.body._id);
     expect(stillThere).not.toBeNull();
     expect(stillThere.title).toBe("A's task");
