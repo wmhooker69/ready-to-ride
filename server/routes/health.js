@@ -1,5 +1,6 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import { REASONS, getDbStatus } from '../config/db.js';
 
 // Health check. Mounted at /health in app.js. Public (no login), so
 // hosting platforms and uptime monitors can call it.
@@ -15,17 +16,22 @@ const DB_STATES = {
 
 // GET /health
 // 200 { status: 'ok', database: 'connected', uptime } when the API can reach
-// MongoDB; 503 { status: 'error', database: '<state>' } when it can't, so a
-// monitor knows the API is up but can't serve data.
+// MongoDB; 503 { status: 'error', database: '<state>', reason, hint, retrying,
+// attempts, uptime } when it can't, so a monitor knows the API is up but
+// can't serve data, and why. reason is one word from REASONS in
+// config/db.js; neither it nor hint ever contains the address or password.
 router.get('/', (req, res) => {
   const database = DB_STATES[mongoose.connection.readyState] ?? 'unknown';
   const healthy = database === 'connected';
 
-  res.status(healthy ? 200 : 503).json({
-    status: healthy ? 'ok' : 'error',
-    database,
-    uptime: Math.round(process.uptime()), // seconds since the server started
-  });
+  const uptime = Math.round(process.uptime()); // seconds since the server started
+
+  if (healthy) return res.json({ status: 'ok', database, uptime });
+
+  const { reason, retrying, attempts } = getDbStatus();
+  const body = { status: 'error', database };
+  if (reason) Object.assign(body, { reason, hint: REASONS[reason], retrying, attempts });
+  return res.status(503).json({ ...body, uptime });
 });
 
 export default router;

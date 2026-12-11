@@ -65,6 +65,23 @@ All request and response bodies are JSON. Send `Content-Type: application/json` 
 |---|---|---|---|---|
 | GET | `/health` | | `200` `{ "status": "ok", "database": "connected", "uptime": 42 }` | `503` `{ "status": "error", "database": "disconnected", ... }` when MongoDB can't be reached |
 
+When it's 503, the reply says why, as one word with a hint (never the address or password):
+
+```json
+{ "status": "error", "database": "disconnected", "reason": "blocked-by-atlas",
+  "hint": "MongoDB Atlas refused this server's IP address. ...", "retrying": true, "attempts": 3, "uptime": 95 }
+```
+
+| `reason` | Fix |
+|---|---|
+| `not-configured` | Set `MONGODB_URI` on the server and restart |
+| `bad-address` | `MONGODB_URI` has quotes, spaces or a typo; fix it and restart |
+| `wrong-password` | The database user or password in `MONGODB_URI` is wrong |
+| `blocked-by-atlas` | Atlas → Network Access: allow `0.0.0.0/0` (Render has no fixed IP) |
+| `unreachable` | The database server didn't answer |
+
+The server keeps retrying the connection (after 5s, 10s, 20s, 40s, then every 60s), so once the cause is fixed it connects without a restart, except for `not-configured` and a malformed address, which need a restart with the new value.
+
 No login needed, so hosting platforms and uptime monitors can call it.
 
 ### Errors
