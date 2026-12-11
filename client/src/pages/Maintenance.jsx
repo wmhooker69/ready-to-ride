@@ -1,18 +1,123 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { api } from '../api.js';
-import { typeLabel } from '../bikes.js';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api, isSessionExpired } from '../api.js';
+import { bikeTitle, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
-import Weather from '../components/Weather.jsx';
+import ServiceLog from '../components/ServiceLog.jsx';
 import { findMake, findModel, formatCost, formatDate, useVehicles } from '../vehicles.js';
 
-// /maintenance: pick a make, then a model, and its sample service records
-// appear. The choice lives in the address (?make=Honda&model=Rebel%20500),
-// so the "Service records" link on a bike card opens straight to that bike,
-// and Back goes to the previous choice.
+// /maintenance: the rider's own maintenance records.
+//
+//   ?bike=<id>   one of your bikes: tick the services that were done and
+//                save them to your records; your records are listed below,
+//                with the model's typical schedule (sample) at the bottom.
+//   ?make=&model=  no bike chosen: browse a model's sample schedule.
+//
+// The choice lives in the address, so the "Service records" link on a bike
+// card opens straight to that bike, and Back goes to the previous choice.
 export default function Maintenance() {
-  const vehicles = useVehicles();
   const [params, setParams] = useSearchParams();
+  const bikeId = params.get('bike') ?? '';
+  const [garage, setGarage] = useState({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api('/api/bikes', { signal: controller.signal })
+      .then((bikes) => setGarage({ status: 'success', bikes }))
+      .catch((err) => {
+        if (err.name === 'AbortError' || isSessionExpired(err)) return;
+        setGarage({ status: 'error', message: err.message });
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  function retry() {
+    setGarage({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  }
+
+  const bikes = garage.status === 'success' ? garage.bikes : [];
+  const bike = bikes.find((b) => b._id === bikeId) ?? null;
+
+  function chooseBike(event) {
+    setParams(event.target.value ? { bike: event.target.value } : {});
+  }
+
+  // A logged service at a higher mileage moved the bike's odometer up.
+  function odometerChanged(miles) {
+    setGarage((g) => ({ ...g, bikes: g.bikes.map((b) => (b._id === bikeId ? { ...b, odometer: miles } : b)) }));
+  }
+
+  return (
+    <main className="card wide">
+      <header className="row">
+        <h1>Maintenance records</h1>
+        <AppNav />
+      </header>
+
+      {garage.status === 'loading' && <p aria-busy="true">Loading your bikes…</p>}
+
+      {garage.status === 'error' && (
+        <div role="alert">
+          <p className="error">Couldn&apos;t load your bikes. {garage.message}</p>
+          <button type="button" onClick={retry}>Try again</button>
+        </div>
+      )}
+
+      {garage.status === 'success' && bikes.length === 0 && (
+        <div className="empty-state">
+          <h2>No bikes yet</h2>
+          <p className="muted">Add a bike to start keeping its maintenance records.</p>
+          <Link className="button" to="/bikes/new">Add your first bike</Link>
+        </div>
+      )}
+
+      {bikes.length > 0 && (
+        <label className="bike-picker">
+          Your bike
+          <select name="bike" value={bike?._id ?? ''} onChange={chooseBike}>
+            <option value="">Choose a bike…</option>
+            {bikes.map((b) => <option key={b._id} value={b._id}>{bikeTitle(b)}</option>)}
+          </select>
+        </label>
+      )}
+
+      {garage.status === 'success' && bikeId && !bike && (
+        <p className="error" role="alert">We couldn&apos;t find that bike. Choose one of your bikes above.</p>
+      )}
+
+      {bike && (
+        <>
+          <ServiceLog key={bike._id} bike={bike} onOdometerChange={odometerChanged} />
+          <SampleSchedule make={bike.make} model={bike.model} />
+        </>
+      )}
+
+      {garage.status === 'success' && !bike && <BrowseSamples params={params} setParams={setParams} />}
+    </main>
+  );
+}
+
+// Under a chosen bike: the model's typical schedule, folded away, if it's a
+// listed model.
+function SampleSchedule({ make, model }) {
+  const vehicles = useVehicles();
+  const makes = vehicles.status === 'ready' ? vehicles.makes : null;
+  const makeEntry = findMake(makes, make);
+  const modelEntry = findModel(makes, make, model);
+  if (!modelEntry) return null;
+  return (
+    <details className="sample-schedule">
+      <summary>Typical service schedule for the {makeEntry.make} {modelEntry.model} (sample)</summary>
+      <ServiceHistory make={makeEntry.make} model={modelEntry.model} />
+    </details>
+  );
+}
+
+// No bike chosen: pick a make, then a model, to see its sample schedule.
+function BrowseSamples({ params, setParams }) {
+  const vehicles = useVehicles();
   const make = params.get('make') ?? '';
   const model = params.get('model') ?? '';
 
@@ -29,11 +134,9 @@ export default function Maintenance() {
   }
 
   return (
-    <main className="card wide">
-      <header className="row">
-        <h1>Maintenance records</h1>
-        <AppNav />
-      </header>
+    <section className="browse-samples" aria-label="Sample service schedules">
+      <h2>Sample service schedules</h2>
+      <p className="muted">Choose a bike above to log services, or look up a model&apos;s typical schedule.</p>
 
       {vehicles.status === 'loading' && <p aria-busy="true">Loading vehicles…</p>}
 
@@ -65,13 +168,13 @@ export default function Maintenance() {
         </div>
       )}
 
-      {makes && !modelEntry && (
+      {makes && !modelEntry && make && (
         <p className="muted pick-hint">
-          {make && !makeEntry
+          {!makeEntry
             ? `We don't have records for ${make} yet. Choose one of the makes above.`
-            : make && model && !modelEntry
+            : model
               ? `We don't have records for the ${make} ${model} yet. Choose a model above.`
-              : 'Choose a make and model to see its service records.'}
+              : 'Now choose a model.'}
         </p>
       )}
 
@@ -79,9 +182,7 @@ export default function Maintenance() {
       {modelEntry && (
         <ServiceHistory key={`${makeEntry.make}|${modelEntry.model}`} make={makeEntry.make} model={modelEntry.model} />
       )}
-
-      <Weather />
-    </main>
+    </section>
   );
 }
 

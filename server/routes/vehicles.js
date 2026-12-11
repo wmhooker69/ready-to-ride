@@ -2,7 +2,7 @@ import express from 'express';
 import { query } from 'express-validator';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
-import { catalogue, sampleRecords } from '../data/vehicles.js';
+import { catalogue, sampleRecords, serviceOptions } from '../data/vehicles.js';
 import { specsFor } from '../data/specs.js';
 
 // Vehicle routes. Mounted at /api/vehicles in app.js:
@@ -13,6 +13,10 @@ import { specsFor } from '../data/specs.js';
 //       A sample service history for that vehicle, newest first:
 //       { vehicle: { make, model, type }, sample: true,
 //         records: [{ id, date, odometer, service, work: [..], cost, shop }] }
+//   GET /api/vehicles/services?make=Honda&model=Rebel%20500
+//       The services a rider can pick on the "Log a service" form, suited to
+//       that vehicle: { services: ['Oil and filter change', ...] }. Make and
+//       model are optional; an unknown vehicle gets the full list.
 //   GET /api/vehicles/specs?make=Honda&model=Rebel%20500
 //       Quick-reference specs (oil, tires, drive, plug, battery, torque):
 //       { vehicle: { make, model, type }, specs: {..}, note }
@@ -46,6 +50,11 @@ router.get(
     res.json({ ...history, sample: true });
   },
 );
+
+router.get('/services', (req, res) => {
+  const text = (value) => (typeof value === 'string' ? value : '');
+  res.json({ services: serviceOptions(text(req.query.make), text(req.query.model)) });
+});
 
 router.get('/specs', ...vehicleQuery, (req, res) => {
   const sheet = specsFor(req.query.make, req.query.model);

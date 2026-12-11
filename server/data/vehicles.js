@@ -3,6 +3,7 @@
 //
 // type:       which kind of vehicle it is (same values as Bike.type).
 // drive:      final drive: belt, chain or shaft. The service work differs.
+// cooling:    'air' for air/oil-cooled engines (no coolant to change).
 // rearWheels: 1 or 2 (Harley trikes have two rear wheels; a Spyder and a
 //             Slingshot have one).
 // recallModel/recallMake: the name NHTSA's recall database uses, when it's
@@ -21,14 +22,14 @@ export const VEHICLES = [
     recallMake: HARLEY,
     schedule: 'harley',
     models: [
-      { model: 'Street Glide Special', type: 'motorcycle', drive: 'belt', recallModel: 'FLHXS' },
-      { model: 'Road Glide Limited', type: 'motorcycle', drive: 'belt', recallModel: 'FLTRK' },
-      { model: 'Heritage Classic 114', type: 'motorcycle', drive: 'belt', recallModel: 'FLHCS' },
+      { model: 'Street Glide Special', cooling: 'air', type: 'motorcycle', drive: 'belt', recallModel: 'FLHXS' },
+      { model: 'Road Glide Limited', cooling: 'air', type: 'motorcycle', drive: 'belt', recallModel: 'FLTRK' },
+      { model: 'Heritage Classic 114', cooling: 'air', type: 'motorcycle', drive: 'belt', recallModel: 'FLHCS' },
       { model: 'Sportster S', type: 'motorcycle', drive: 'belt', recallModel: 'RH1250S' },
-      { model: 'Fat Boy 114', type: 'motorcycle', drive: 'belt', recallModel: 'FLFBS' },
-      { model: 'Tri Glide Ultra', type: 'trike', drive: 'belt', rearWheels: 2, recallModel: 'FLHTCUTG' },
-      { model: 'Freewheeler', type: 'trike', drive: 'belt', rearWheels: 2, recallModel: 'FLRT' },
-      { model: 'Road Glide 3', type: 'trike', drive: 'belt', rearWheels: 2, recallModel: 'FLTRT' },
+      { model: 'Fat Boy 114', cooling: 'air', type: 'motorcycle', drive: 'belt', recallModel: 'FLFBS' },
+      { model: 'Tri Glide Ultra', cooling: 'air', type: 'trike', drive: 'belt', rearWheels: 2, recallModel: 'FLHTCUTG' },
+      { model: 'Freewheeler', cooling: 'air', type: 'trike', drive: 'belt', rearWheels: 2, recallModel: 'FLRT' },
+      { model: 'Road Glide 3', cooling: 'air', type: 'trike', drive: 'belt', rearWheels: 2, recallModel: 'FLTRT' },
     ],
   },
   {
@@ -81,7 +82,7 @@ export const VEHICLES = [
       { model: 'Panigale V4', type: 'motorcycle', drive: 'chain', valveMiles: 26000 },
       { model: 'Monster', type: 'motorcycle', drive: 'chain', valveMiles: 18000 },
       { model: 'Multistrada V4', type: 'motorcycle', drive: 'chain', valveMiles: 36000 },
-      { model: 'Scrambler Icon', type: 'motorcycle', drive: 'chain', valveMiles: 18000 },
+      { model: 'Scrambler Icon', cooling: 'air', type: 'motorcycle', drive: 'chain', valveMiles: 18000 },
       { model: 'Streetfighter V4', type: 'motorcycle', drive: 'chain', valveMiles: 26000 },
     ],
   },
@@ -345,4 +346,42 @@ export function sampleRecords(make, model) {
     vehicle: { make: maker.make, model: entry.model, type: entry.type },
     records: records.reverse(),
   };
+}
+
+// ---- Services a rider can log -------------------------------------------------
+
+// The services offered on the "Log a service" form, suited to the vehicle:
+// chain, belt or shaft work to match its drive, "tires" when it has two at
+// that end, no coolant for air-cooled engines, and Harley's primary and
+// transmission fluids. Unlisted vehicles get everything. Riders can always
+// type their own as well.
+export function serviceOptions(make, model) {
+  const found = findVehicle(make, model);
+  const entry = found?.entry;
+  const maker = found?.maker.make;
+  const twoFront = entry && ['spyder', 'slingshot'].includes(entry.type);
+  const twoRear = entry?.rearWheels === 2;
+
+  const drive = {
+    chain: ['Chain cleaned and lubricated', 'Chain and sprockets replaced'],
+    belt: ['Drive belt inspected', 'Drive belt replaced'],
+    shaft: ['Final drive oil changed'],
+  };
+
+  return [
+    'Oil and filter change',
+    ...(maker === 'Harley-Davidson' ? ['Primary and transmission fluid changed'] : []),
+    twoFront ? 'Front tires replaced' : 'Front tire replaced',
+    twoRear ? 'Rear tires replaced' : 'Rear tire replaced',
+    'Brake pads replaced',
+    'Brake fluid flush',
+    ...(entry ? drive[entry.drive] : [...drive.chain, ...drive.belt, ...drive.shaft]),
+    'Spark plugs replaced',
+    'Air filter replaced',
+    'Battery replaced',
+    ...(entry?.cooling === 'air' ? [] : ['Coolant replaced']),
+    'Valve clearance check',
+    'Scheduled dealer service',
+    'Safety inspection',
+  ];
 }

@@ -4,7 +4,7 @@ import { api, isSessionExpired } from '../api.js';
 import { bikeTitle, formatMiles, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
 import RecallCheck from '../components/RecallCheck.jsx';
-import { findModel, maintenancePath, useVehicles } from '../vehicles.js';
+import BikeServices from '../components/BikeServices.jsx';
 
 // /bikes: the logged-in rider's garage. GET /api/bikes for the list, and
 // DELETE /api/bikes/:id (after a confirm) from each row. ProtectedRoute
@@ -85,9 +85,6 @@ function BikeRow({ bike, onDeleted }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
   const title = bikeTitle(bike);
-  // Listed vehicles get a link to their sample service records.
-  const vehicles = useVehicles();
-  const listed = vehicles.status === 'ready' && findModel(vehicles.makes, bike.make, bike.model);
 
   async function handleDelete() {
     if (!window.confirm(`Delete ${title}? This can't be undone.`)) return;
@@ -122,12 +119,11 @@ function BikeRow({ bike, onDeleted }) {
                 aria-label={`Delete ${title}`}>
           {deleting ? 'Deleting…' : 'Delete'}
         </button>
-        {listed && (
-          <Link className="service-link" to={maintenancePath(bike.make, bike.model)} aria-label={`Service records for ${title}`}>
-            Service records
-          </Link>
-        )}
+        <Link className="service-link" to={`/maintenance?bike=${bike._id}`} aria-label={`Log a service for ${title}`}>
+          Log a service
+        </Link>
       </div>
+      <BikeServices bike={bike} title={title} />
       <RecallCheck bikeId={bike._id} bikeTitle={title} />
     </li>
   );

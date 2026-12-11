@@ -274,3 +274,22 @@ Models: `MaintenanceTask` (owner, bike, title, `intervalMiles`, `intervalMonths`
 ```bash
 curl -X POST https://ready-to-ride.onrender.com/api/jobs/monthly -H "x-job-secret: $JOB_SECRET"
 ```
+
+## Service records (the rider's own maintenance log)
+
+Login required; only your own bikes (someone else's bike is 404 "Bike not found").
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/bikes/:bikeId/services` | Your records for that bike, newest first |
+| POST | `/api/bikes/:bikeId/services` | Log a completed service |
+| DELETE | `/api/bikes/:bikeId/services/:recordId` | Delete one |
+
+```json
+{ "services": ["Oil and filter change", "Brake fluid flush"], "date": "2026-12-11",
+  "odometer": 12400, "cost": 429.99, "shop": "Can-Am dealer", "notes": "XPS 5W-40" }
+```
+
+`services` (1 to 20 names, any text), `date` (YYYY-MM-DD, not in the future) and `odometer` (whole miles) are required; `cost`, `shop` and `notes` are optional; anything else is refused. If the odometer is higher than the bike's, the bike's odometer is moved up to it (never down) and the reply has `odometerUpdated: true`. Deleting a bike or an account deletes its records.
+
+`GET /api/vehicles/services?make=&model=` (no login) lists the services to offer on the form, suited to the vehicle; an unknown vehicle gets the full list.

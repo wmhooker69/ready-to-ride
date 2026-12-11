@@ -12,6 +12,7 @@ import authRouter from './routes/auth.js';
 import weatherRouter from './routes/weather.js';
 import itemsRouter from './routes/items.js';
 import bikesRouter from './routes/bikes.js';
+import serviceRecordsRouter from './routes/serviceRecords.js';
 import recallsRouter from './routes/recalls.js';
 import vehiclesRouter from './routes/vehicles.js';
 import jobsRouter from './routes/jobs.js';
@@ -63,6 +64,9 @@ app.use('/api/items', itemsRouter);
 
 // Bike routes (see routes/bikes.js): the logged-in user's own bikes,
 // GET/POST /api/bikes and GET/PUT/DELETE /api/bikes/:id.
+// A rider's own service records for one bike (see routes/serviceRecords.js).
+app.use('/api/bikes/:bikeId/services', serviceRecordsRouter);
+
 app.use('/api/bikes', bikesRouter);
 
 // Recall routes (see routes/recalls.js): GET /api/recalls/:bikeId looks up

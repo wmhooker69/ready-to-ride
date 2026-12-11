@@ -4,6 +4,7 @@ import Bike, { BIKE_TYPES, MIN_YEAR, ODOMETER_MAX, VIN_PATTERN, maxYear } from '
 import User from '../models/User.js';
 import MaintenanceTask from '../models/MaintenanceTask.js';
 import Document from '../models/Document.js';
+import ServiceRecord from '../models/ServiceRecord.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
@@ -190,6 +191,7 @@ router.delete('/:id', idRule, validate, async (req, res) => {
   await Promise.all([
     MaintenanceTask.deleteMany({ bike: bike._id, owner: req.userId }),
     Document.deleteMany({ bike: bike._id, owner: req.userId }),
+    ServiceRecord.deleteMany({ bike: bike._id, owner: req.userId }),
   ]);
   res.json({ message: 'Bike deleted', id: bike._id });
 });
