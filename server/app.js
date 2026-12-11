@@ -14,6 +14,7 @@ import itemsRouter from './routes/items.js';
 import bikesRouter from './routes/bikes.js';
 import recallsRouter from './routes/recalls.js';
 import vehiclesRouter from './routes/vehicles.js';
+import jobsRouter from './routes/jobs.js';
 import { uploadDir } from './storage/storeFile.js';
 import { HttpError } from './utils/httpError.js';
 
@@ -71,6 +72,9 @@ app.use('/api/recalls', recallsRouter);
 // Makes and models for the drop-downs, and sample service records for each
 // (see routes/vehicles.js). No login needed.
 app.use('/api/vehicles', vehiclesRouter);
+
+// Scheduled jobs (see routes/jobs.js): need the x-job-secret header.
+app.use('/api/jobs', jobsRouter);
 
 // Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
 // trust the image Content-Type instead of guessing from the contents.

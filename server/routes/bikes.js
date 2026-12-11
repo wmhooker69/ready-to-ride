@@ -2,6 +2,8 @@ import express from 'express';
 import { body, checkExact, matchedData, param } from 'express-validator';
 import Bike, { BIKE_TYPES, MIN_YEAR, ODOMETER_MAX, VIN_PATTERN, maxYear } from '../models/Bike.js';
 import User from '../models/User.js';
+import MaintenanceTask from '../models/MaintenanceTask.js';
+import Document from '../models/Document.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
@@ -184,6 +186,11 @@ router.put('/:id', updateRules, async (req, res) => {
 router.delete('/:id', idRule, validate, async (req, res) => {
   const bike = await Bike.findOneAndDelete({ _id: req.params.id, owner: req.userId });
   if (!bike) throw new HttpError(404, NOT_FOUND);
+  // Its maintenance tasks and papers go with it.
+  await Promise.all([
+    MaintenanceTask.deleteMany({ bike: bike._id, owner: req.userId }),
+    Document.deleteMany({ bike: bike._id, owner: req.userId }),
+  ]);
   res.json({ message: 'Bike deleted', id: bike._id });
 });
 

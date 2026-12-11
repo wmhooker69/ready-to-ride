@@ -4,6 +4,9 @@ import User from '../models/User.js';
 import Bike from '../models/Bike.js';
 import Item from '../models/Item.js';
 import Task from '../models/Task.js';
+import MaintenanceTask from '../models/MaintenanceTask.js';
+import Document from '../models/Document.js';
+import Notification from '../models/Notification.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
@@ -47,6 +50,9 @@ async function deleteAccount(userId) {
     Bike.deleteMany({ owner: userId }),
     Item.deleteMany({ userId }),
     Task.deleteMany({ userId }),
+    MaintenanceTask.deleteMany({ owner: userId }),
+    Document.deleteMany({ owner: userId }),
+    Notification.deleteMany({ user: userId }),
   ]);
   return User.findByIdAndDelete(userId);
 }

@@ -256,3 +256,21 @@ The records follow each maker's published service intervals and change with the 
 ```
 
 `null` (or an empty `torque` list) means "not listed": values are only filled in where we're confident of them, and the app tells the rider to check their manual instead. These are typical values for recent model years and must still be confirmed against the owner's or service manual. 404 for a vehicle without a sheet; 400 without make or model.
+
+## Due items and the monthly summary
+
+Models: `MaintenanceTask` (owner, bike, title, `intervalMiles`, `intervalMonths`, `lastDoneOdometer`, `lastDoneDate`, all required), `Document` (owner, optional bike, kind, title, `expiresOn`) and `Notification` (user, title, body, type `monthly|seasonal`, level `info|warning|danger`, link, `dedupeKey` unique per user, `readAt`, timestamps). Deleting a bike deletes its tasks and documents; deleting an account deletes all three.
+
+**`services/dueItems.js`**: `dueItems(userId, { now, soonDays = 30, soonMiles = 500, urgentDays = 7 })` returns `{ tasks, documents, items }` for one user, most serious first. A task is due at `lastDoneDate + intervalMonths` or `lastDoneOdometer + intervalMiles` (against the bike's odometer), whichever comes first. Status:
+
+| Status | When |
+|---|---|
+| `expired` | past its date, or at/past its mileage |
+| `urgent` | 7 days or less to go |
+| `soon` | within 30 days, or (tasks) within 500 miles |
+
+**`POST /api/jobs/monthly`**: header `x-job-secret: <JOB_SECRET>` (401 without it; 503 if `JOB_SECRET` isn't set on the server). Makes one summary per rider with something due, sections "Expired or overdue" (level danger) and "Due before next month" (within 45 days or 500 miles; level warning if nothing is overdue). `dedupeKey` is `monthly-<userId>-<YYYY-MM>`, so running it again in the same month creates nothing. Replies `{ "created": 2 }` and never anything about users; if some riders failed it replies 500 with the count, and running it again is safe.
+
+```bash
+curl -X POST https://ready-to-ride.onrender.com/api/jobs/monthly -H "x-job-secret: $JOB_SECRET"
+```
