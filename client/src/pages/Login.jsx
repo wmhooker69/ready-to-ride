@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
+import PublicLayout, { Banner } from '../components/PublicLayout.jsx';
 
 export default function Login() {
   const { isLoggedIn, login } = useAuth();
@@ -46,30 +47,37 @@ export default function Login() {
   }
 
   return (
-    <main className="card">
-      <h1>Log in</h1>
-      {state?.from && !error && <p className="muted" role="status">Log in to continue.</p>}
-      <form onSubmit={handleSubmit} noValidate>
-        <label>
-          Email
-          <input type="email" name="email" autoComplete="email" value={email}
-                 onChange={(e) => setEmail(e.target.value)} disabled={submitting} />
-        </label>
-        <label>
-          Password
-          <input type="password" name="password" autoComplete="current-password" value={password}
-                 onChange={(e) => setPassword(e.target.value)} disabled={submitting} />
-        </label>
+    <PublicLayout>
+      <main id="main" className="auth-page">
+        <Banner className="auth-banner" />
+        <div className="road-line" aria-hidden="true" />
+        <section className="card auth-card" aria-labelledby="login-heading">
+          <h1 id="login-heading">Welcome back</h1>
+          <p className="auth-lead">Log in to see your garage, maintenance records and recalls.</p>
+          {state?.from && !error && <p className="muted" role="status">Log in to continue.</p>}
+          <form onSubmit={handleSubmit} noValidate>
+            <label>
+              Email
+              <input type="email" name="email" autoComplete="email" value={email}
+                     onChange={(e) => setEmail(e.target.value)} disabled={submitting} />
+            </label>
+            <label>
+              Password
+              <input type="password" name="password" autoComplete="current-password" value={password}
+                     onChange={(e) => setPassword(e.target.value)} disabled={submitting} />
+            </label>
 
-        {error && <p className="error" role="alert">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
 
-        <button type="submit" disabled={submitting} aria-busy={submitting}>
-          {submitting ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
-      <p className="muted switch">
-        New here? <Link to="/signup" state={state?.from ? { from: state.from } : undefined}>Create an account</Link>
-      </p>
-    </main>
+            <button type="submit" disabled={submitting} aria-busy={submitting}>
+              {submitting ? 'Logging in…' : 'Log in'}
+            </button>
+          </form>
+          <p className="muted switch">
+            New here? <Link to="/signup" state={state?.from ? { from: state.from } : undefined}>Create an account</Link>
+          </p>
+        </section>
+      </main>
+    </PublicLayout>
   );
 }

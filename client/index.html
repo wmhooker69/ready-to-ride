@@ -4,7 +4,21 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tasks</title>
+    <title>RideReady: maintenance records and recalls</title>
+    <meta name="description" content="Maintenance records, service reminders, recall checks and documents for motorcycles, trikes, Can-Am Spyders and Polaris Slingshots." />
+    <script>
+      // Day/night: set the theme before the first paint so the wrong one
+      // never flashes. Saved choice first, otherwise the system setting.
+      // The toggle itself is in src/theme.js.
+      (function () {
+        var theme = null;
+        try { theme = localStorage.getItem('theme'); } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

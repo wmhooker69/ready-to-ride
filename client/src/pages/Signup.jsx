@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
+import PublicLayout, { Banner } from '../components/PublicLayout.jsx';
 import { NAME_MAX, PASSWORD_MIN, validateSignup } from '../validation.js';
 
 export default function Signup() {
@@ -49,32 +50,39 @@ export default function Signup() {
   }
 
   return (
-    <main className="card">
-      <h1>Create an account</h1>
-      <form onSubmit={handleSubmit} noValidate>
-        <Field label="Display name" error={fieldErrors.displayName}>
-          <input name="displayName" autoComplete="nickname" maxLength={NAME_MAX} value={values.displayName}
-                 onChange={update} disabled={submitting} />
-        </Field>
-        <Field label="Email" error={fieldErrors.email}>
-          <input name="email" type="email" autoComplete="email" value={values.email}
-                 onChange={update} disabled={submitting} />
-        </Field>
-        <Field label="Password" error={fieldErrors.password} hint={`At least ${PASSWORD_MIN} characters`}>
-          <input name="password" type="password" autoComplete="new-password" value={values.password}
-                 onChange={update} disabled={submitting} />
-        </Field>
+    <PublicLayout>
+      <main id="main" className="auth-page">
+        <Banner className="auth-banner" />
+        <div className="road-line" aria-hidden="true" />
+        <section className="card auth-card" aria-labelledby="signup-heading">
+          <h1 id="signup-heading">Create your account</h1>
+          <p className="auth-lead">Free. Add your bikes and keep every service, reminder and recall in one place.</p>
+          <form onSubmit={handleSubmit} noValidate>
+            <Field label="Display name" error={fieldErrors.displayName}>
+              <input name="displayName" autoComplete="nickname" maxLength={NAME_MAX} value={values.displayName}
+                     onChange={update} disabled={submitting} />
+            </Field>
+            <Field label="Email" error={fieldErrors.email}>
+              <input name="email" type="email" autoComplete="email" value={values.email}
+                     onChange={update} disabled={submitting} />
+            </Field>
+            <Field label="Password" error={fieldErrors.password} hint={`At least ${PASSWORD_MIN} characters`}>
+              <input name="password" type="password" autoComplete="new-password" value={values.password}
+                     onChange={update} disabled={submitting} />
+            </Field>
 
-        {error && <p className="error" role="alert">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
 
-        <button type="submit" disabled={submitting} aria-busy={submitting}>
-          {submitting ? 'Creating account…' : 'Sign up'}
-        </button>
-      </form>
-      <p className="muted switch">
-        Already have an account? <Link to="/login" state={state?.from ? { from: state.from } : undefined}>Log in</Link>
-      </p>
-    </main>
+            <button type="submit" disabled={submitting} aria-busy={submitting}>
+              {submitting ? 'Creating account…' : 'Sign up'}
+            </button>
+          </form>
+          <p className="muted switch">
+            Already have an account? <Link to="/login" state={state?.from ? { from: state.from } : undefined}>Log in</Link>
+          </p>
+        </section>
+      </main>
+    </PublicLayout>
   );
 }
 

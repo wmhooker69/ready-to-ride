@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
 import NotificationBell from './NotificationBell.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 
 // The menu at the top of every logged-in page. NavLink marks the current
 // page with aria-current="page" (and the "active" class). Logging out ends
@@ -15,6 +16,7 @@ export default function AppNav() {
       <NavLink to="/documents">Documents</NavLink>
       <NavLink to="/parts">Parts &amp; specs</NavLink>
       <NotificationBell />
+      <ThemeToggle />
       <button type="button" className="quiet" onClick={logout}>Log out</button>
     </nav>
   );
