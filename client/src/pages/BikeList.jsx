@@ -6,6 +6,7 @@ import AppNav from '../components/AppNav.jsx';
 import RecallCheck from '../components/RecallCheck.jsx';
 import BikeServices from '../components/BikeServices.jsx';
 import EmailPreferences from '../components/EmailPreferences.jsx';
+import VehicleIcon from '../components/VehicleIcon.jsx';
 
 // /bikes: the logged-in rider's garage. GET /api/bikes for the list, and
 // DELETE /api/bikes/:id (after a confirm) from each row. ProtectedRoute
@@ -107,14 +108,18 @@ function BikeRow({ bike, onDeleted }) {
 
   return (
     <li className="item bike">
-      <div className="item-body">
-        <h2>{title}</h2>
-        <p className="muted">
-          {bike.nickname && <>{`${bike.year} ${bike.make} ${bike.model}`} · </>}
-          {typeLabel(bike.type)} · {formatMiles(bike.odometer)}
-        </p>
-        {bike.vin && <p className="muted mono">VIN {bike.vin}</p>}
-        {error && <p className="error" role="alert">{error}</p>}
+      <div className="bike-head">
+        <div className="item-body">
+          <h2>{title}</h2>
+          <p className="muted">
+            {bike.nickname && <>{`${bike.year} ${bike.make} ${bike.model}`} · </>}
+            {typeLabel(bike.type)} · {formatMiles(bike.odometer)}
+          </p>
+          {bike.vin && <p className="muted mono">VIN {bike.vin}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+        {/* The type's drawing fills the space to the right of the name. */}
+        <VehicleIcon type={bike.type} />
       </div>
       <div className="bike-actions">
         <Link to={`/bikes/${bike._id}/edit`} aria-label={`Edit ${title}`}>Edit</Link>

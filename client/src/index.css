@@ -246,6 +246,15 @@ a { color: var(--blue); }
 /* A bike: details on top, Edit and Delete as a full-width pair below. */
 .bike { flex-direction: column; gap: 10px; }
 .bike .muted { margin: 0 0 4px; overflow-wrap: anywhere; }
+/* Name and details on the left, the vehicle type's drawing on the right. */
+.bike-head { display: flex; align-items: flex-start; gap: 12px; }
+.vehicle-icon {
+  flex: none;
+  width: 76px;
+  height: auto;
+  aspect-ratio: 80 / 48;
+  color: var(--blue);
+}
 .bike-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bike-actions a,
 .bike-actions button {
