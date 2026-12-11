@@ -592,7 +592,14 @@ body:has(.public-page) { padding: 0; }
 .skip-link:focus { top: 12px; }
 
 .site-header { background: var(--surface); border-bottom: 1px solid var(--line); }
-.site-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 64px; }
+.site-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 64px;
+  padding-inline: clamp(12px, 2vw, 28px); /* full width: links in the corner */
+}
 .brand {
   display: inline-flex;
   align-items: center;
@@ -722,6 +729,88 @@ a.pill {
   .brand-name { display: none; }
 }
 
+/* ---- Landing: the three boxes under the banner ----------------------------- */
+
+.boxes-section { padding-top: 8px; }
+.info-boxes { display: grid; grid-template-columns: 1fr; gap: 18px; }
+.info-box {
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--blue);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 2px 12px var(--shadow);
+  min-width: 0;
+}
+.info-box-head { display: flex; align-items: center; gap: 8px; }
+.info-box-icon { font-size: 1.4rem; line-height: 1; }
+.site-section .info-box h2 { margin: 0; font-size: 1.25rem; }
+.info-box-intro { margin: 6px 0 12px; color: var(--muted); font-size: 0.95rem; }
+.box-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.box-list li { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.box-list li:first-child { border-top: 0; padding-top: 4px; }
+.box-list h3 { margin: 0; font-size: 1rem; line-height: 1.3; }
+.box-list h3 a { display: flex; align-items: center; min-height: var(--tap); text-decoration: none; } /* a full-size tap target */
+.box-list h3 a:hover { text-decoration: underline; }
+.box-date { margin: 0 0 2px; font-size: 0.85rem; font-weight: 700; color: var(--blue); }
+.box-meta { margin: 4px 0 0; font-size: 0.9rem; color: var(--muted); }
+.box-about { margin: 4px 0 0; font-size: 0.9rem; }
+.box-empty { margin: 4px 0 8px; font-size: 0.95rem; }
+.info-box .tag {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--tint-blue);
+  color: var(--tint-blue-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.info-box .tag-here { background: var(--badge-green); color: var(--green); }
+.show-all { align-self: flex-start; margin-top: 4px; }
+.info-box-foot { margin-top: auto; padding-top: 10px; }
+.info-box-foot p { margin: 0; font-size: 0.8rem; }
+a.box-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  width: 100%;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.state-pick { display: grid; gap: 4px; margin-bottom: 10px; font-size: 0.85rem; }
+
+/* ---- Landing: current weather at the bottom ------------------------------- */
+
+.weather-bar { background: var(--surface); border-top: 1px solid var(--line); padding-block: 24px; }
+.weather-inner { display: grid; gap: 16px; }
+.weather-bar h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.weather-place { font-weight: 600; }
+.weather-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0; }
+.weather-temp { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+.ride-note { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; font-weight: 600; display: inline-block; }
+.ride-good { background: var(--badge-green); color: var(--green); }
+.ride-warn { background: var(--badge-amber); color: var(--amber-text); }
+.ride-bad { background: var(--badge-red); color: var(--red); }
+.weather-controls { display: grid; gap: 8px; align-content: start; }
+.weather-controls button.secondary.small { width: 100%; margin-top: 0; }
+.weather-search { display: flex; gap: 8px; }
+.weather-search input { flex: 1; min-width: 0; }
+.weather-search button.small { margin-top: 0; }
+.place-matches { list-style: none; margin: 0; padding: 0; display: grid; }
+.place-matches button { margin-top: 0; text-align: left; justify-content: flex-start; }
+.weather-credit { margin: 0; }
+.weather-credit a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+.event-form { margin-top: 16px; }
+.my-events { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.my-events h2 { margin: 0; }
+
 /* ---- Forms on other pages -------------------------------------------------- */
 
 
@@ -758,4 +847,11 @@ a.pill {
   .bell-panel { position: absolute; left: auto; right: 0; top: calc(100% + 6px); width: 380px; }
 
   .about-grid { grid-template-columns: 280px 1fr; gap: 40px; }
+  .weather-inner { grid-template-columns: 1fr minmax(280px, 360px); align-items: start; }
+  .weather-controls button.secondary.small { width: auto; justify-self: start; }
+}
+
+/* Three boxes side by side, centered, once there's room for them. */
+@media (min-width: 960px) {
+  .info-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
 }

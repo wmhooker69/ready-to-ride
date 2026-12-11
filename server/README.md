@@ -370,3 +370,16 @@ Rate limits per IP address: 3 code requests per 15 minutes, and 10 reset attempt
 Settings: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` (see `.env.example`). Without them, both routes answer 503 "Resetting a password by text isn't set up on this server yet."
 
 Tests replace Twilio with a fake `fetch`, so no texts are ever sent.
+
+## Local events
+
+Riders post bike nights, group rides, anniversary parties and other events for the landing page's Local Events box. Mounted at `/api/events`:
+
+- `GET /api/events?state=NC` (no login): upcoming events, soonest first, at most 50. The reply never says who posted an event.
+- `GET /api/events/mine`: the events you posted.
+- `POST /api/events {title, kind, date, time?, venue, city, state, link?}`
+  - `kind` is one of bike-night, group-ride, anniversary or other.
+  - `date` must be within the next two years.
+  - `link` must be an http(s) address.
+  - Each rider can have at most 20 upcoming events at once.
+- `DELETE /api/events/:id`: your own events only; admins can delete any. Deleting an account deletes its events too.

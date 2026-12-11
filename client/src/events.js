@@ -1,0 +1,19 @@
+// Rules for the Add a local event form (same as the server's routes/events.js).
+
+export const todayLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export function validateEvent(v, today = todayLocal()) {
+  const e = {};
+  if (!v.title.trim()) e.title = 'Event name is required';
+  else if (v.title.trim().length > 100) e.title = 'Event name must be 100 characters or fewer';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date)) e.date = 'Choose the date';
+  else if (v.date < today) e.date = 'The date has already passed';
+  if (!v.venue.trim()) e.venue = 'Place is required';
+  if (!v.city.trim()) e.city = 'City is required';
+  if (!v.state) e.state = 'Choose a state';
+  if (v.link.trim() && !/^https?:\/\/\S+\.\S+/.test(v.link.trim())) e.link = 'Link must be a web address starting with https://';
+  return e;
+}

@@ -20,6 +20,7 @@ import vehiclesRouter from './routes/vehicles.js';
 import jobsRouter from './routes/jobs.js';
 import emailRouter from './routes/email.js';
 import notificationsRouter from './routes/notifications.js';
+import eventsRouter from './routes/events.js';
 import { uploadDir } from './storage/storeFile.js';
 import { HttpError } from './utils/httpError.js';
 
@@ -95,6 +96,9 @@ app.use('/api/email', emailRouter);
 
 // The rider's in-app notifications, for the bell (see routes/notifications.js).
 app.use('/api/notifications', notificationsRouter);
+
+// Local events riders post for each other (see routes/events.js).
+app.use('/api/events', eventsRouter);
 
 // Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
 // trust the image Content-Type instead of guessing from the contents.

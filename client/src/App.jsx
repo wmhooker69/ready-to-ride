@@ -5,6 +5,7 @@ import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
+import AddEvent from './pages/AddEvent.jsx';
 import Maintenance from './pages/Maintenance.jsx';
 import PartsSpecs from './pages/PartsSpecs.jsx';
 import Documents from './pages/Documents.jsx';
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="/documents" element={<Documents />} />
             <Route path="/documents/:id" element={<Documents />} />
             <Route path="/parts" element={<PartsSpecs />} />
+            <Route path="/events/new" element={<AddEvent />} />
             {/* The old Items page became Parts & specs. */}
             <Route path="/items" element={<Navigate to="/parts" replace />} />
           </Route>

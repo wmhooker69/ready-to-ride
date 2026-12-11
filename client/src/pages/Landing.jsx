@@ -1,10 +1,16 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
 import PublicLayout, { Banner } from '../components/PublicLayout.jsx';
+import { Challenges, LocalEvents, Rallies } from '../components/LandingBoxes.jsx';
+import WeatherBar from '../components/WeatherBar.jsx';
+import { savedState, saveState } from '../data/states.js';
 
-// The public front page at /, built from the profile page: the banner, a
-// value statement with the two ways in, what RideReady does, About Me and
-// the quote. The day/night toggle is in the header.
+// The public front page at /, built from the profile page. Log in and
+// Create account are in the header's top-right corner. Under the banner:
+// the value statement, then three boxes (Local Events, Motorcycle Rallies,
+// Ride Challenges), what RideReady does, About Me, the quote, and current
+// weather at the bottom. The day/night toggle is in the header.
 const FEATURES = [
   { title: 'Your garage', text: 'Every bike, trike, Spyder and Slingshot you own in one place, with its mileage and a quick way to log a service.' },
   { title: 'Maintenance records', text: 'Tick off the services you did and they’re saved to that vehicle for good, with the date, mileage, cost and shop.' },
@@ -16,6 +22,12 @@ const FEATURES = [
 
 export default function Landing() {
   const { isLoggedIn } = useAuth();
+  // The state Local Events shows, and Rallies puts first; remembered.
+  const [state, setState] = useState(savedState);
+  const pickState = (code) => {
+    setState(code);
+    saveState(code);
+  };
 
   return (
     <PublicLayout>
@@ -28,19 +40,22 @@ export default function Landing() {
               Maintenance records, service reminders, recall checks and your documents for motorcycles,
               trikes, Can-Am Spyders and Polaris Slingshots, all in one place.
             </p>
-            <p className="hero-actions">
-              {isLoggedIn ? (
+            {isLoggedIn && (
+              <p className="hero-actions">
                 <Link className="pill pill-primary" to="/bikes">Go to my garage</Link>
-              ) : (
-                <>
-                  <Link className="pill pill-primary" to="/signup">Create a free account</Link>
-                  <Link className="pill pill-outline" to="/login">Log in</Link>
-                </>
-              )}
-            </p>
+              </p>
+            )}
           </div>
           <div className="road-line" aria-hidden="true" />
         </section>
+
+        <div className="site-section boxes-section">
+          <div className="site-container info-boxes">
+            <LocalEvents state={state} onStateChange={pickState} />
+            <Rallies state={state} />
+            <Challenges />
+          </div>
+        </div>
 
         <section className="site-section" aria-labelledby="features-heading">
           <div className="site-container">
@@ -99,6 +114,7 @@ export default function Landing() {
             </div>
           </section>
         )}
+        <WeatherBar onStateFound={(code) => { if (!state) pickState(code); }} />
       </main>
     </PublicLayout>
   );

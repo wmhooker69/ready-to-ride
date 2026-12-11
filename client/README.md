@@ -5,6 +5,13 @@ A React frontend for [first-server](https://github.com/wmhooker69/first-server):
 ## What it does
 
 - **Landing page** (`/`): the public front page, built from the profile page. It has the header banner, "Keep every ride road-ready." with **Create a free account** and **Log in** (or **Go to my garage** when logged in), what RideReady does, About Me with a photo, the quote, and a footer. Images are in `public/images/`.
+- **Landing page boxes and weather** (all on `/`):
+  - **Log in** and **Create account** sit in the header's top-right corner.
+  - Three boxes sit under the banner, side by side and centered from 960px wide, stacked on phones:
+    - **Local Events:** bike nights, group rides and anniversary parties posted by riders. Read with `GET /api/events?state=` (no login needed); post at `/events/new`. The state filter is remembered on this device.
+    - **Motorcycle Rallies:** from `src/data/rallies.js`. Dates were checked on the official sites on Dec 11, 2026; rallies with no announced dates say "usually …". Past rallies drop off by themselves. Rallies in your state come first.
+    - **Ride Challenges:** from `src/data/challenges.js`, for example the Four Corners Tour (SCMA), Tail of the Dragon, Back of the Dragon and the Overseas Highway to Key West.
+  - **Current weather** is at the bottom, for "Use my location" or a city search. It comes from Open-Meteo straight from the browser, with no key, and positions are rounded to about 1 km. It also shows a riding note. Searching a US city sets the Local Events state if none is chosen yet.
 - **Day/night mode**: the moon/sun button in the header of every page, public and logged-in. The choice is saved in `localStorage` (`theme`). With no saved choice it follows the system setting, live. An inline script in `index.html` sets `data-theme` before the first paint, so the wrong colors never flash. `src/theme.js` handles the toggle. Every color in `src/index.css` is a variable, and `:root[data-theme="dark"]` swaps them all.
 - **Sign up** (`/signup`, "Create your account"; same header and banner as the landing page): display name, email and password, checked with the same rules as the server before sending.
 - **Forgot password** (`/forgot-password`, linked under the password box on Log in):

@@ -12,7 +12,8 @@ export default function PublicLayout({ children }) {
     <div className="public-page">
       <a className="skip-link" href="#main">Skip to main content</a>
       <header className="site-header">
-        <div className="site-container site-header-inner">
+        {/* Full width, so Log in / Create account sit in the top-right corner. */}
+        <div className="site-header-inner">
           <Link to="/" className="brand" aria-label="RideReady home">
             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2"
                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
