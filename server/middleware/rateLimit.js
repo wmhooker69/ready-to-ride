@@ -27,4 +27,5 @@ export const loginLimiter = limiter('login');
 export const signupLimiter = limiter('signup');
 // Texting codes costs money and could be used to pester a phone, so fewer.
 export const resetCodeLimiter = limiter('reset code', { limit: 3, minutes: 15 });
+export const resetEmailLimiter = limiter('reset email', { limit: 3, minutes: 15 });
 export const resetLimiter = limiter('password reset', { limit: 10, minutes: 15 });

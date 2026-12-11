@@ -14,6 +14,7 @@ import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
 import { PHONE_TAKEN } from '../middleware/errorHandler.js';
 import { normalizePhone, PHONE_MESSAGE } from '../utils/phone.js';
+import { publicUser, signToken } from './auth.js';
 
 // User routes. Mounted at /users in app.js. Every route needs a login token.
 //
@@ -109,6 +110,31 @@ router.put(
     user.phone = phone;
     await user.save();
     res.json(user);
+  },
+);
+
+// Change your password: { currentPassword, newPassword }. Ends every other
+// login (tokenVersion + 1) and answers { token, user } so this device stays
+// logged in with a fresh token.
+router.put(
+  '/me/password',
+  checkExact([
+    body('currentPassword').isString().withMessage('Enter your current password').bail()
+      .notEmpty().withMessage('Enter your current password'),
+    body('newPassword').isString().withMessage('Enter a new password').bail()
+      .isLength({ min: 8 }).withMessage('New password must be at least 8 characters long').bail()
+      .custom((value) => Buffer.byteLength(value, 'utf8') <= 72).withMessage('New password must be 72 characters or fewer'),
+  ], { message: 'Send only currentPassword and newPassword.' }),
+  validate,
+  async (req, res) => {
+    const user = await currentUser(req);
+    if (!(await user.checkPassword(req.body.currentPassword))) {
+      throw new HttpError(403, 'Your current password is not correct.');
+    }
+    user.passwordHash = await User.hashPassword(req.body.newPassword);
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    await user.save();
+    res.json({ token: signToken(user), user: publicUser(user) });
   },
 );
 

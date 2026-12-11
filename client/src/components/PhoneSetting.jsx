@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, isSessionExpired } from '../api.js';
+import { useResetOptions } from '../resetOptions.js';
 import { formatPhone, normalizePhone, PHONE_MESSAGE } from '../validation.js';
 
 // On the Garage page: the mobile number used to reset a forgotten password
@@ -13,6 +14,7 @@ export default function PhoneSetting() {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
   const [saving, setSaving] = useState(false);
+  const options = useResetOptions();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,7 +43,9 @@ export default function PhoneSetting() {
     }
   }
 
-  if (phone === undefined) return null;
+  // Texting isn't set up on this server: nothing to offer (unless a number
+  // was saved earlier, which can still be changed or removed).
+  if (phone === undefined || options === null || (!options.sms && !phone)) return null;
 
   return (
     <section className="phone-setting" aria-labelledby="phone-heading">

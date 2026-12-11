@@ -4,7 +4,10 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { body, matchedData } from 'express-validator';
 import User, { BCRYPT_ROUNDS, DISPLAY_NAME_MAX } from '../models/User.js';
-import { loginLimiter, resetCodeLimiter, resetLimiter, signupLimiter } from '../middleware/rateLimit.js';
+import crypto from 'node:crypto';
+import { loginLimiter, resetCodeLimiter, resetEmailLimiter, resetLimiter, signupLimiter } from '../middleware/rateLimit.js';
+import { isEmailConfigured, sendEmail } from '../services/mailer.js';
+import { buildResetEmail } from '../emails/passwordReset.js';
 import { PHONE_TAKEN } from '../middleware/errorHandler.js';
 import { checkCode, isSmsConfigured, sendCode } from '../services/sms.js';
 import { normalizePhone, PHONE_MESSAGE } from '../utils/phone.js';
@@ -13,8 +16,10 @@ import { HttpError } from '../utils/httpError.js';
 
 // Account routes. Mounted at /api/auth in app.js:
 //   POST /api/auth/signup   POST /api/auth/login
-//   POST /api/auth/forgot-password   POST /api/auth/reset-password
-// signup, login and reset-password answer { token, user }. Send the token on later requests as
+//   GET  /api/auth/reset-options     which reset ways this server offers
+//   POST /api/auth/forgot-password-email   POST /api/auth/reset-password-email
+//   POST /api/auth/forgot-password   POST /api/auth/reset-password  (by text)
+// signup, login and both reset-password routes answer { token, user }. Send the token on later requests as
 //   Authorization: Bearer <token>
 const router = express.Router();
 
@@ -167,6 +172,74 @@ router.post(
   }
 );
 
+// Which ways of resetting a forgotten password are set up here, so the page
+// only offers ones that work: { email: true|false, sms: true|false }.
+router.get('/reset-options', (req, res) => {
+  res.json({ email: isEmailConfigured(), sms: isSmsConfigured() });
+});
+
+// ---- Forgotten password: reset by an emailed link (the simple way) ----------
+//
+// 1. POST /api/auth/forgot-password-email  { email }
+//    If an account has that email, it gets a link to
+//    <CLIENT_URL>/reset-password?token=<random>. The same reply comes back,
+//    just as fast, whether or not there's an account.
+// 2. POST /api/auth/reset-password-email   { token, password }
+//    Sets the new password, ends every other login, and logs this device in.
+// The link works once, for 30 minutes. Only a hash of its token is stored.
+
+export const RESET_LINK_MINUTES = 30;
+const EMAIL_RESET_OFF = 'Resetting a password by email isn\'t set up on this server yet.';
+const LINK_SENT = 'If that email has a RideReady account, we\'ve sent it a link to reset the password. It works for 30 minutes.';
+const BAD_LINK = 'This reset link has expired or was already used. Ask for a new one.';
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+router.post(
+  '/forgot-password-email',
+  (req, res, next) => next(isEmailConfigured() ? undefined : new HttpError(503, EMAIL_RESET_OFF)),
+  resetEmailLimiter,
+  emailRule(),
+  validate,
+  async (req, res) => {
+    const { email } = matchedData(req);
+    const user = await User.findOne({ email });
+    if (user) {
+      const token = crypto.randomBytes(32).toString('base64url');
+      user.resetTokenHash = hashToken(token);
+      user.resetTokenExpires = new Date(Date.now() + RESET_LINK_MINUTES * 60 * 1000);
+      await user.save();
+      const base = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/+$/, '');
+      const message = buildResetEmail({
+        displayName: user.displayName,
+        link: `${base}/reset-password?token=${token}`,
+        minutes: RESET_LINK_MINUTES,
+      });
+      // Not awaited, so the reply time doesn't show whether the email exists.
+      sendEmail({ to: user.email, ...message }).catch((error) => console.error('Reset email not sent:', error.message));
+    }
+    res.json({ message: LINK_SENT });
+  }
+);
+
+router.post(
+  '/reset-password-email',
+  resetLimiter,
+  body('token').isString().withMessage(BAD_LINK).bail().isLength({ min: 20, max: 200 }).withMessage(BAD_LINK),
+  newPasswordRule(),
+  validate,
+  async (req, res) => {
+    const { token, password } = matchedData(req);
+    const user = await User.findOne({ resetTokenHash: hashToken(token), resetTokenExpires: { $gt: new Date() } });
+    if (!user) throw new HttpError(400, BAD_LINK);
+    user.passwordHash = await User.hashPassword(password);
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    user.resetTokenHash = undefined;
+    user.resetTokenExpires = undefined;
+    await user.save();
+    res.json({ token: signToken(user), user: publicUser(user) });
+  }
+);
+
 // ---- Forgotten password: reset by a code texted to the account's phone ------
 //
 // 1. POST /api/auth/forgot-password  { phone }
@@ -227,4 +300,5 @@ router.post(
   }
 );
 
+export { signToken, publicUser };
 export default router;

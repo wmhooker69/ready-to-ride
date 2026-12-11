@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import AddEvent from './pages/AddEvent.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import Maintenance from './pages/Maintenance.jsx';
 import PartsSpecs from './pages/PartsSpecs.jsx';
 import Documents from './pages/Documents.jsx';
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
           {/* Logged in only: without a token these go to /login. */}
           <Route element={<ProtectedRoute />}>

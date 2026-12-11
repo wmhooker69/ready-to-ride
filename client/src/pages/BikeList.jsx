@@ -7,6 +7,7 @@ import RecallCheck from '../components/RecallCheck.jsx';
 import BikeServices from '../components/BikeServices.jsx';
 import EmailPreferences from '../components/EmailPreferences.jsx';
 import PhoneSetting from '../components/PhoneSetting.jsx';
+import ChangePassword from '../components/ChangePassword.jsx';
 import VehicleIcon from '../components/VehicleIcon.jsx';
 
 // /bikes: the logged-in rider's garage. GET /api/bikes for the list, and
@@ -82,6 +83,7 @@ export default function BikeList() {
         ))}
 
       {state.status === 'success' && <EmailPreferences />}
+      {state.status === 'success' && <ChangePassword />}
       {state.status === 'success' && <PhoneSetting />}
     </main>
   );

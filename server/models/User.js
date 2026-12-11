@@ -56,6 +56,11 @@ const userSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // Forgotten-password link: only a SHA-256 hash of the link's token is
+    // kept (so a database leak can't be used to reset anyone), with when it
+    // stops working. Cleared once used.
+    resetTokenHash: { type: String, default: undefined },
+    resetTokenExpires: { type: Date, default: undefined },
     // Seasonal emails (October winterizing, March de-winterizing). Off until
     // the rider turns them on; the unsubscribe link turns them off.
     seasonalEmails: {
@@ -71,6 +76,8 @@ const userSchema = new mongoose.Schema(
       transform: (doc, ret) => {
         delete ret.passwordHash;
         delete ret.tokenVersion;
+        delete ret.resetTokenHash;
+        delete ret.resetTokenExpires;
         return ret;
       },
     },

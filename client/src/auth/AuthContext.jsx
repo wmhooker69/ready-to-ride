@@ -12,6 +12,9 @@ import { AuthContext } from './authContextObject.js';
 //
 //   await login(email, password)                  -> the user, or throws ApiError
 //   await signup({ displayName, email, password, phone }) -> the user, or throws ApiError
+//   await requestResetLink(email)                -> the server's message (a link is emailed)
+//   await resetWithLink({ token, password })      -> the user (logged in), or throws ApiError
+//   await changePassword({ currentPassword, newPassword }) -> the user (new token; others logged out)
 //   await requestResetCode(phone)                 -> the server's message (a code is texted)
 //   await resetPassword({ phone, code, password }) -> the user (logged in), or throws ApiError
 //   logout()
@@ -111,6 +114,24 @@ export function AuthProvider({ children }) {
     [startSession]
   );
 
+  // Forgotten password, the simple way: email a link...
+  const requestResetLink = useCallback(
+    async (email) => (await api('/api/auth/forgot-password-email', { method: 'POST', auth: false, body: { email } }))?.message,
+    []
+  );
+  // ...and the link's token plus a new password log the rider in.
+  const resetWithLink = useCallback(
+    async ({ token, password }) =>
+      startSession(await api('/api/auth/reset-password-email', { method: 'POST', auth: false, body: { token, password } })),
+    [startSession]
+  );
+  // Logged in: change it. The reply's fresh token keeps this device in.
+  const changePassword = useCallback(
+    async ({ currentPassword, newPassword }) =>
+      startSession(await api('/users/me/password', { method: 'PUT', body: { currentPassword, newPassword } })),
+    [startSession]
+  );
+
   // Forgotten password: text a code to the account's phone...
   const requestResetCode = useCallback(
     async (phone) => (await api('/api/auth/forgot-password', { method: 'POST', auth: false, body: { phone } }))?.message,
@@ -124,8 +145,8 @@ export function AuthProvider({ children }) {
   );
 
   const value = useMemo(
-    () => ({ user: session?.user ?? null, isLoggedIn: session !== null, endedBy, login, signup, logout, requestResetCode, resetPassword }),
-    [session, endedBy, login, signup, logout, requestResetCode, resetPassword]
+    () => ({ user: session?.user ?? null, isLoggedIn: session !== null, endedBy, login, signup, logout, requestResetCode, resetPassword, requestResetLink, resetWithLink, changePassword }),
+    [session, endedBy, login, signup, logout, requestResetCode, resetPassword, requestResetLink, resetWithLink, changePassword]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -351,7 +351,24 @@ Other routes:
   - `POST /api/notifications/:id/read` marks one as read.
   - `POST /api/notifications/read-all` marks them all as read.
 
-## Forgotten password: reset by text
+## Forgotten password: reset by email (the simple way)
+
+The Log in page's **Forgot password?** link asks for the account email.
+
+1. `POST /api/auth/forgot-password-email {email}`
+   - If an account has that email, it is sent a link to `<CLIENT_URL>/reset-password?token=…`, through Resend (the same settings as the seasonal emails).
+   - The reply is the same, and just as fast, whether or not the email has an account.
+2. `POST /api/auth/reset-password-email {token, password}`
+   - It sets the new password, ends every other login, and logs this device in with `{token, user}`.
+   - The link works once, for 30 minutes. Only a SHA-256 hash of its token is stored, and asking again replaces the earlier link.
+
+Other routes:
+- `GET /api/auth/reset-options` replies `{email, sms}`: which ways of resetting work on this server. The app only shows the ones that do; phone fields appear only when texting is set up.
+- `PUT /users/me/password {currentPassword, newPassword}` changes the password while logged in. It ends other logins and replies `{token, user}`, so this device stays logged in.
+
+Rate limits per IP address: 3 reset emails per 15 minutes.
+
+## Forgotten password: reset by text (optional)
 
 A rider can add a mobile number, either at signup (`phone` is optional) or later with `PUT /users/me/phone {phone, password}`. Changing the number needs the current password, and `""` removes it. Numbers are stored as `+19105551234`, and no two accounts share one.
 

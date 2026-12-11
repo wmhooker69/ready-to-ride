@@ -152,7 +152,7 @@ router.post('/', createRules, async (req, res) => {
 // My bikes, newest first. _id breaks ties so the order never changes
 // between requests.
 router.get('/', async (req, res) => {
-  const bikes = await Bike.find({ owner: req.userId }).sort('-createdAt _id');
+  const bikes = await Bike.find({ owner: req.userId }).sort('-createdAt -_id'); // same moment: newer id first
   res.json(bikes);
 });
 

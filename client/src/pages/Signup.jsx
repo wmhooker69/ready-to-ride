@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
 import PublicLayout, { Banner } from '../components/PublicLayout.jsx';
+import { useResetOptions } from '../resetOptions.js';
 import { NAME_MAX, PASSWORD_MIN, validateSignup } from '../validation.js';
 
 export default function Signup() {
@@ -15,6 +16,9 @@ export default function Signup() {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false); // blocks a double-submit before re-render
+  // The phone is only for resetting by text, so it's only asked for when
+  // texting is set up on the server.
+  const askPhone = useResetOptions()?.sms === true;
 
   if (isLoggedIn && !submitting) return <Navigate to={destination} replace />;
 
@@ -71,11 +75,13 @@ export default function Signup() {
                      onChange={update} disabled={submitting} />
             </Field>
 
+            {askPhone && (
             <Field label="Mobile phone (optional)" error={fieldErrors.phone}
-                 hint="Only used to text you a code if you forget your password.">
-            <input name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="910-555-1234"
-                   value={values.phone} onChange={update} disabled={submitting} />
-          </Field>
+                   hint="Only used to text you a code if you forget your password.">
+              <input name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="910-555-1234"
+                     value={values.phone} onChange={update} disabled={submitting} />
+            </Field>
+            )}
 
           {error && <p className="error" role="alert">{error}</p>}
 
