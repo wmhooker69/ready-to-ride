@@ -9,9 +9,10 @@ import { formatCost, formatDate } from '../vehicles.js';
  * of services already logged. GET / POST / DELETE /api/bikes/:id/services.
  *
  * onOdometerChange(miles) is called when a logged service moved the bike's
- * odometer up, so the page can show the new reading.
+ * odometer up, so the page can show the new reading. onTasksUpdated() is
+ * called when it also marked schedule tasks done, so the schedule reloads.
  */
-export default function ServiceLog({ bike, onOdometerChange }) {
+export default function ServiceLog({ bike, onOdometerChange, onTasksUpdated }) {
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -40,6 +41,7 @@ export default function ServiceLog({ bike, onOdometerChange }) {
       return { status: 'success', records };
     });
     if (record.odometerUpdated) onOdometerChange?.(record.odometer);
+    if (record.tasksUpdated?.length) onTasksUpdated?.();
   }
 
   function removed(id) {
@@ -128,7 +130,10 @@ function LogServiceForm({ bike, onSaved }) {
       setValues({ ...blankService(bike), odometer: String(Math.max(record.odometer, bike.odometer ?? 0)) });
       setNotice(
         `Saved: ${record.services.join(', ')}.` +
-          (record.odometerUpdated ? ` Odometer updated to ${formatMiles(record.odometer)}.` : ''),
+          (record.odometerUpdated ? ` Odometer updated to ${formatMiles(record.odometer)}.` : '') +
+          (record.tasksUpdated?.length
+            ? ` Marked done in your schedule: ${record.tasksUpdated.map((t) => t.title).join(', ')}.`
+            : ''),
       );
     } catch (err) {
       if (!isSessionExpired(err)) setError(err.message);

@@ -23,6 +23,7 @@ export default function Maintenance() {
   const bikeId = params.get('bike') ?? '';
   const [garage, setGarage] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [scheduleVersion, setScheduleVersion] = useState(0); // bumped when a service marks tasks done
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,8 +93,9 @@ export default function Maintenance() {
 
       {bike && (
         <>
-          <TaskSchedule key={`tasks-${bike._id}`} bike={bike} />
-          <ServiceLog key={bike._id} bike={bike} onOdometerChange={odometerChanged} />
+          <TaskSchedule key={`tasks-${bike._id}`} bike={bike} refreshKey={scheduleVersion} />
+          <ServiceLog key={bike._id} bike={bike} onOdometerChange={odometerChanged}
+                      onTasksUpdated={() => setScheduleVersion((n) => n + 1)} />
           <SampleSchedule make={bike.make} model={bike.model} />
         </>
       )}

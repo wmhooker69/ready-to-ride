@@ -1,14 +1,16 @@
 import express from 'express';
 import { body, checkExact, matchedData, param } from 'express-validator';
 import Bike, { ODOMETER_MAX } from '../models/Bike.js';
+import MaintenanceTask from '../models/MaintenanceTask.js';
 import ServiceRecord, { COST_MAX, SERVICE_NAME_MAX, SERVICES_MAX } from '../models/ServiceRecord.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
 import { isoDay, latestDay, parseDay } from '../utils/dates.js';
 
-// A rider's own service records for one bike. Mounted at
-// /api/bikes/:bikeId/services in app.js:
+// A rider's own service records for one bike. Logging a service also marks
+// any maintenance task with the same name as done (markMatchingTasksDone).
+// Mounted at /api/bikes/:bikeId/services in app.js:
 //   GET    /api/bikes/:bikeId/services             newest first
 //   POST   /api/bikes/:bikeId/services             log a completed service
 //   DELETE /api/bikes/:bikeId/services/:recordId
@@ -97,6 +99,31 @@ const toJson = (record) => {
   return { ...r, date: isoDay(r.date) };
 };
 
+// Same name, ignoring capitals and extra spaces: "oil and filter  change"
+// matches the task "Oil and filter change".
+const sameName = (a, b) => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Logging a service counts as doing the schedule task with the same name:
+// its countdown restarts from this service's date and odometer. Only when
+// this service is newer than the task's "last done" (a later day, or the
+// same day at a higher mileage), so logging an old service never winds a
+// task back. Returns [{ _id, title }] of the tasks that changed.
+async function markMatchingTasksDone(owner, bikeId, record) {
+  const tasks = await MaintenanceTask.find({ owner, bike: bikeId });
+  const changed = [];
+  for (const task of tasks) {
+    if (!record.services.some((service) => sameName(service, task.title))) continue;
+    const newer = record.date > task.lastDoneDate
+      || (record.date.getTime() === task.lastDoneDate.getTime() && record.odometer > task.lastDoneOdometer);
+    if (!newer) continue;
+    task.lastDoneDate = record.date;
+    task.lastDoneOdometer = record.odometer;
+    await task.save();
+    changed.push({ _id: task._id, title: task.title });
+  }
+  return changed;
+}
+
 router.get('/', bikeIdRule, validate, async (req, res) => {
   const bike = await ownBike(req);
   const records = await ServiceRecord.find({ bike: bike._id, owner: req.userId })
@@ -128,7 +155,9 @@ router.post('/', bikeIdRule, requireObjectBody, createRules, validate, async (re
     odometerUpdated = true;
   }
 
-  res.status(201).json({ ...toJson(record), odometerUpdated });
+  const tasksUpdated = await markMatchingTasksDone(req.userId, bike._id, record);
+
+  res.status(201).json({ ...toJson(record), odometerUpdated, tasksUpdated });
 });
 
 router.delete(

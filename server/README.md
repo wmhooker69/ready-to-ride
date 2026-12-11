@@ -292,6 +292,8 @@ Login required; only your own bikes (someone else's bike is 404 "Bike not found"
 
 `services` (1 to 20 names, any text), `date` (YYYY-MM-DD, not in the future) and `odometer` (whole miles) are required; `cost`, `shop` and `notes` are optional; anything else is refused. If the odometer is higher than the bike's, the bike's odometer is moved up to it (never down) and the reply has `odometerUpdated: true`. Deleting a bike or an account deletes its records.
 
+Logging a service also marks any maintenance task on that bike with the same name (capitals and spaces ignored) as done at the service's date and odometer, but only if the service is newer than the task's last-done date (or the same day at a higher mileage), so an old service never winds a task back. The reply lists them in `tasksUpdated: [{ _id, title }]`.
+
 `GET /api/vehicles/services?make=&model=` (no login) lists the services to offer on the form, suited to the vehicle; an unknown vehicle gets the full list.
 
 ## Maintenance tasks and documents

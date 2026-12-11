@@ -13,9 +13,10 @@ import StatusBadge from './StatusBadge.jsx';
  * GET / POST / PUT / DELETE /api/bikes/:id/tasks.
  *
  * The server works out "due" from the bike's odometer, so the list reloads
- * when the odometer changes (e.g. after logging a service).
+ * when the odometer changes, and when refreshKey changes (the page bumps it
+ * when a logged service marked tasks done).
  */
-export default function TaskSchedule({ bike }) {
+export default function TaskSchedule({ bike, refreshKey = 0 }) {
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(null); // null | 'new' | task id
@@ -30,7 +31,7 @@ export default function TaskSchedule({ bike }) {
         setState({ status: 'error', message: err.message });
       });
     return () => controller.abort();
-  }, [bike._id, bike.odometer, attempt]);
+  }, [bike._id, bike.odometer, refreshKey, attempt]);
 
   function reload() {
     setState((s) => (s.status === 'success' ? s : { status: 'loading' }));

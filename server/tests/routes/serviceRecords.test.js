@@ -190,3 +190,49 @@ describe('GET /api/vehicles/services', () => {
     expect((await request(app).get('/api/vehicles/services').expect(200)).body.services.length).toBeGreaterThan(10);
   });
 });
+
+describe('logging a service marks the matching schedule task done', () => {
+  const addTask = (extra = {}) =>
+    request(app).post(`${url()}`.replace('/services', '/tasks')).set(ann)
+      .send({ title: 'Oil and filter change', intervalMiles: 9300, intervalMonths: 12, lastDoneOdometer: 1000, lastDoneDate: '2025-01-15', ...extra })
+      .expect(201)
+      .then((res) => res.body);
+  const task = async (id) => (await request(app).get(url().replace('/services', '/tasks')).set(ann)).body.find((t) => t._id === id);
+
+  test('same name: the task restarts from the service date and odometer', async () => {
+    const oil = await addTask();
+    const brakes = await addTask({ title: 'Brake fluid flush' });
+    const res = await request(app).post(url()).set(ann)
+      .send(valid({ services: ['oil and  filter change', 'Air filter replaced'], date: '2026-11-02', odometer: 11800 })).expect(201);
+    expect(res.body.tasksUpdated).toEqual([{ _id: oil._id, title: 'Oil and filter change' }]);
+    expect(await task(oil._id)).toMatchObject({ lastDoneDate: '2026-11-02', lastDoneOdometer: 11800 });
+    expect(await task(brakes._id)).toMatchObject({ lastDoneDate: '2025-01-15', lastDoneOdometer: 1000 });
+  });
+
+  test('an older service never winds the task back', async () => {
+    const oil = await addTask({ lastDoneDate: '2026-10-01', lastDoneOdometer: 11000 });
+    const res = await request(app).post(url()).set(ann).send(valid({ date: '2025-03-01', odometer: 5000 })).expect(201);
+    expect(res.body.tasksUpdated).toEqual([]);
+    expect(await task(oil._id)).toMatchObject({ lastDoneDate: '2026-10-01', lastDoneOdometer: 11000 });
+  });
+
+  test('same day: only if the mileage is higher', async () => {
+    const oil = await addTask({ lastDoneDate: '2026-11-02', lastDoneOdometer: 11000 });
+    expect((await request(app).post(url()).set(ann).send(valid({ odometer: 10900 }))).body.tasksUpdated).toEqual([]);
+    expect((await request(app).post(url()).set(ann).send(valid({ odometer: 11800 }))).body.tasksUpdated).toHaveLength(1);
+    expect((await task(oil._id)).lastDoneOdometer).toBe(11800);
+  });
+
+  test("another bike's task with the same name is left alone", async () => {
+    const other = await addBike(ann);
+    const res = await request(app).post(`/api/bikes/${other}/tasks`).set(ann)
+      .send({ title: 'Oil and filter change', intervalMiles: 9300, intervalMonths: 12, lastDoneOdometer: 1000, lastDoneDate: '2025-01-15' }).expect(201);
+    await request(app).post(url()).set(ann).send(valid()).expect(201);
+    const after = (await request(app).get(`/api/bikes/${other}/tasks`).set(ann)).body[0];
+    expect(after).toMatchObject({ _id: res.body._id, lastDoneOdometer: 1000 });
+  });
+
+  test('no matching task: tasksUpdated is empty', async () => {
+    expect((await request(app).post(url()).set(ann).send(valid()).expect(201)).body.tasksUpdated).toEqual([]);
+  });
+});
