@@ -1,77 +1,98 @@
 import express from 'express';
-import mongoose from 'mongoose';
-import User, { EMAIL_PATTERN, DISPLAY_NAME_MAX } from '../models/User.js';
+import { body, param } from 'express-validator';
+import User from '../models/User.js';
+import Bike from '../models/Bike.js';
+import Item from '../models/Item.js';
+import Task from '../models/Task.js';
 import { requireAuth } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { HttpError } from '../utils/httpError.js';
 
-// All paths here are relative to where the router is mounted (/users in server.js).
+// User routes. Mounted at /users in app.js. Every route needs a login token.
+//
+// For everyone, about their own account only:
+//   GET    /users/me     your profile (never the password hash)
+//   DELETE /users/me     delete your account and everything you own; needs
+//                        your password in the body: { "password": "..." }
+//
+// Admins only (role 'admin' in the database), for running the service:
+//   GET    /users        list accounts
+//   GET    /users/:id    one account
+//   DELETE /users/:id    delete an account and everything it owns
+//
+// There is no POST /users: accounts are created with /api/auth/signup, which
+// sets a password.
 const router = express.Router();
+router.use(requireAuth);
 
-const ALLOWED_FIELDS = ['displayName', 'email'];
-
-// Checks a new-user body. Returns { error } or { data } with only allowed fields.
-function validateUser(body) {
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return { error: 'Request body must be a JSON object, for example { "displayName": "Ada", "email": "ada@example.com" }' };
-  }
-
-  const unknown = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
-  if (unknown.length > 0) {
-    const label = unknown.length === 1 ? 'Unknown field' : 'Unknown fields';
-    return { error: `${label}: ${unknown.join(', ')}. Allowed fields are displayName and email.` };
-  }
-
-  const { displayName, email } = body;
-  if (displayName === undefined || displayName === null) return { error: 'Display name is required' };
-  if (typeof displayName !== 'string') return { error: 'Display name must be text' };
-  if (displayName.trim().length < 1) return { error: 'Display name cannot be blank' };
-  if (displayName.trim().length > DISPLAY_NAME_MAX) return { error: `Display name must be ${DISPLAY_NAME_MAX} characters or fewer` };
-
-  if (email === undefined || email === null) return { error: 'Email is required' };
-  if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
-    return { error: 'Email must be a valid email address, for example ada@example.com' };
-  }
-
-  return { data: { displayName: displayName.trim(), email: email.trim().toLowerCase() } };
+// The logged-in user, freshly loaded. A token can outlive its account (deleted
+// since the token was issued), so that counts as logged out.
+async function currentUser(req) {
+  const user = await User.findById(req.userId);
+  if (!user) throw new HttpError(401, 'Your account no longer exists. Please sign up or log in again.');
+  return user;
 }
 
-router.param('id', (req, res, next, id) => {
-  if (!mongoose.isValidObjectId(id)) {
-    return res.status(400).json({ message: 'User id is not valid' });
-  }
+// Admin check against the database, not the token: a token says what the role
+// was when it was issued (up to 7 days ago), and roles can change.
+async function requireAdmin(req, res, next) {
+  const user = await currentUser(req);
+  if (user.role !== 'admin') throw new HttpError(403, 'Only admins can do that.');
   next();
+}
+
+// Deletes the account and what it owns: bikes, items and tasks.
+async function deleteAccount(userId) {
+  await Promise.all([
+    Bike.deleteMany({ owner: userId }),
+    Item.deleteMany({ userId }),
+    Task.deleteMany({ userId }),
+  ]);
+  return User.findByIdAndDelete(userId);
+}
+
+// ---- Your own account ------------------------------------------------------
+// These come before /:id so "me" is never read as an id.
+
+router.get('/me', async (req, res) => {
+  res.json(await currentUser(req)); // toJSON leaves out passwordHash
 });
 
-// User records hold everyone's email address, so reading them needs a login
-// token. '-passwordHash' leaves the password hash out of every response.
-router.get('/', requireAuth, async (req, res) => {
-  const users = await User.find().select('-passwordHash').sort('-createdAt _id').limit(100);
-  res.json(users);
+router.delete(
+  '/me',
+  body('password').isString().withMessage('Enter your password to delete your account.').bail().notEmpty().withMessage('Enter your password to delete your account.'),
+  validate,
+  async (req, res) => {
+    const user = await currentUser(req);
+    // A stolen or forgotten-open session alone can't delete the account.
+    if (!(await user.checkPassword(req.body.password))) {
+      throw new HttpError(403, 'That password is not correct.');
+    }
+    await deleteAccount(user._id);
+    res.json({ message: 'Your account and everything in it have been deleted.' });
+  },
+);
+
+// ---- Admins only -------------------------------------------------------------
+
+const idRule = [param('id').isMongoId().withMessage('User id is not valid'), validate];
+
+router.get('/', requireAdmin, async (req, res) => {
+  res.json(await User.find().sort('-createdAt _id').limit(100));
 });
 
-router.get('/:id', requireAuth, async (req, res) => {
-  const user = await User.findById(req.params.id).select('-passwordHash');
-  if (!user) return res.status(404).json({ message: 'User not found' });
+router.get('/:id', requireAdmin, idRule, async (req, res) => {
+  const user = await User.findById(req.params.id);
+  if (!user) throw new HttpError(404, 'User not found');
   res.json(user);
 });
 
-// Creating and deleting users changes data, so both need a login token.
-router.post('/', requireAuth, async (req, res) => {
-  const { error, data } = validateUser(req.body);
-  if (error) return res.status(400).json({ message: error });
-
-  if (await User.exists({ email: data.email })) {
-    return res.status(409).json({ message: 'A user with that email already exists' });
+router.delete('/:id', requireAdmin, idRule, async (req, res) => {
+  if (req.params.id === req.userId) {
+    throw new HttpError(400, 'Use DELETE /users/me, with your password, to delete your own account.');
   }
-
-  const user = await User.create(data);
-  res.status(201).json(user);
-});
-
-// Deletes only the user. Tasks that point at this user are deliberately left
-// alone, so their userId becomes a dangling reference (populate returns null).
-router.delete('/:id', requireAuth, async (req, res) => {
-  const user = await User.findByIdAndDelete(req.params.id);
-  if (!user) return res.status(404).json({ message: 'User not found' });
+  const user = await deleteAccount(req.params.id);
+  if (!user) throw new HttpError(404, 'User not found');
   res.json({ message: 'User deleted', id: user._id });
 });
 

@@ -45,7 +45,8 @@ app.use('/api/hello', helloRouter);
 // Tasks routes (see routes/tasks.js).
 app.use('/tasks', tasksRouter);
 
-// Users routes (see routes/users.js). Tasks reference users by userId.
+// Users routes (see routes/users.js): /users/me for your own account; listing
+// and deleting other accounts is for admins only.
 app.use('/users', usersRouter);
 
 // Auth routes (see routes/auth.js): POST /api/auth/signup and /api/auth/login.

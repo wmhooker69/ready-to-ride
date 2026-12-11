@@ -195,6 +195,20 @@ curl -X PUT http://localhost:4000/tasks/2 \
 curl -X DELETE http://localhost:4000/tasks/1
 ```
 
+## Users
+
+All need a login token.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/users/me` | anyone | Your own profile (never the password hash) |
+| DELETE | `/users/me` | anyone | Deletes your account and your bikes, items and tasks. Body: `{ "password": "..." }`; wrong password is 403 |
+| GET | `/users` | admins | List accounts |
+| GET | `/users/:id` | admins | One account |
+| DELETE | `/users/:id` | admins | Delete an account and everything it owns (not your own: use `/users/me`) |
+
+Anyone else gets 403 "Only admins can do that." The admin check reads the role from the database, not the token, so removing someone's admin role takes effect at once. Accounts are created only through `/api/auth/signup`. To make someone an admin, set `role: "admin"` on their user in the database.
+
 ## Recalls
 
 `GET /api/recalls/:bikeId` (login required) looks up safety recalls for one of your bikes in NHTSA's free recall database, by the bike's make, model and year. Only your own bikes: someone else's bike is 404 "Bike not found", the same as a missing one.
