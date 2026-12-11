@@ -153,7 +153,9 @@ const SCHEDULES = {
       DRIVE_CHECK[m.drive],
     ], 449.95, 'Harley-Davidson dealer'],
     ['2024-07-11', 12400, `Replaced ${rearTires(m)}`, [
-      `Mounted and balanced new ${rearTires(m)} (Dunlop American Elite)`,
+      m.rearWheels === 2
+        ? 'Mounted and balanced two new 205/65R15 rear tires'
+        : 'Mounted and balanced a new rear tire (Dunlop American Elite)',
       'Checked wheel bearings and rear brake pads',
     ], m.rearWheels === 2 ? 812.0 : 386.0, 'Harley-Davidson dealer'],
     ['2024-10-05', 15000, '15,000-mile service', [

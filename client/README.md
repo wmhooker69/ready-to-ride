@@ -30,6 +30,7 @@ Every screen that loads data shows a loading line, a friendly error with **Try a
 - **`src/vehicles.js`**: loads the make and model list from `GET /api/vehicles` once per visit (`useVehicles()`), and shares it between screens.
 - **Bike form**: Make and Model are drop-downs (Harley-Davidson, Can-Am, Polaris, Honda, Yamaha, Ducati). Picking a model fills in Type (trike, Spyder, Slingshot or motorcycle). **Other make…** / **Other model…** switch to a text box for anything not listed, and a bike that was typed in before opens that way. If the list can't load, the form falls back to text boxes.
 - **`/maintenance`** (was Tasks; `/tasks` now redirects here): choose a make, then a model, and its sample service history appears, newest first, with the date, mileage, shop, cost and work done. The choice is kept in the address (`/maintenance?make=Honda&model=Rebel%20500`), so each listed bike's card has a **Service records** link straight to it.
+- **`/parts`** (was Items; `/items` now redirects here): **Parts & specs**, one quick-reference card per bike in the garage, for the parts counter: engine oil (grade, capacity, filter, other fluids), tire sizes and pressures, chain size or belt/shaft, spark plug, battery and torque specs, from `GET /api/vehicles/specs`. Each card loads on its own, so one failure shows **Try again** on that card only. Anything not on file says "Not listed: check your manual", and a bike not in the list gets a plain note instead of an error.
 
 ## Run it
 

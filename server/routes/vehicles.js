@@ -3,6 +3,7 @@ import { query } from 'express-validator';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
 import { catalogue, sampleRecords } from '../data/vehicles.js';
+import { specsFor } from '../data/specs.js';
 
 // Vehicle routes. Mounted at /api/vehicles in app.js:
 //   GET /api/vehicles
@@ -12,6 +13,9 @@ import { catalogue, sampleRecords } from '../data/vehicles.js';
 //       A sample service history for that vehicle, newest first:
 //       { vehicle: { make, model, type }, sample: true,
 //         records: [{ id, date, odometer, service, work: [..], cost, shop }] }
+//   GET /api/vehicles/specs?make=Honda&model=Rebel%20500
+//       Quick-reference specs (oil, tires, drive, plug, battery, torque):
+//       { vehicle: { make, model, type }, specs: {..}, note }
 //
 // Both are the same for everyone and contain nothing personal, so no login
 // is needed. The data lives in data/vehicles.js.
@@ -24,11 +28,16 @@ router.get('/', (req, res) => {
   res.json({ makes: catalogue() });
 });
 
-router.get(
-  '/maintenance',
+// ?make=&model=, both required.
+const vehicleQuery = [
   query('make').isString().withMessage(MAKE_MESSAGE).bail().trim().notEmpty().withMessage(MAKE_MESSAGE),
   query('model').isString().withMessage(MODEL_MESSAGE).bail().trim().notEmpty().withMessage(MODEL_MESSAGE),
   validate,
+];
+
+router.get(
+  '/maintenance',
+  ...vehicleQuery,
   (req, res) => {
     const history = sampleRecords(req.query.make, req.query.model);
     if (!history) {
@@ -37,5 +46,13 @@ router.get(
     res.json({ ...history, sample: true });
   },
 );
+
+router.get('/specs', ...vehicleQuery, (req, res) => {
+  const sheet = specsFor(req.query.make, req.query.model);
+  if (!sheet) {
+    throw new HttpError(404, `We don't have specs for the ${req.query.make} ${req.query.model} yet.`);
+  }
+  res.json(sheet);
+});
 
 export default router;

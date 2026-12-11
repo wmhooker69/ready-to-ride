@@ -241,3 +241,18 @@ No login needed: the same for everyone, nothing personal. The data is in `data/v
 ```
 
 The records follow each maker's published service intervals and change with the vehicle: chain, belt or shaft drive, two rear tires on a Harley trike, and Ducati's desmo valve service only where it falls due at 18,000 miles. They are examples, not a real bike's history, and costs are typical dealer prices. Make and model ignore capitals; a vehicle not on the list is 404, and a missing make or model is 400.
+
+### Specs
+
+`GET /api/vehicles/specs?make=Honda&model=Rebel%20500` (no login): the quick-reference sheet for the Parts & specs page, from `data/specs.js`:
+
+```json
+{ "vehicle": { "make": "Honda", "model": "Rebel 500", "type": "motorcycle" },
+  "specs": { "oil": { "grade": "Pro Honda GN4 10W-30", "capacity": null, "filter": null },
+             "fluids": [], "tires": { "front": "130/90-16", "rear": "150/80-16", "pressures": null },
+             "drive": "520 chain", "sparkPlug": "NGK CPR8EA-9", "battery": null,
+             "torque": [] },
+  "note": "Typical values for recent model years. Always confirm in your owner's or service manual, ..." }
+```
+
+`null` (or an empty `torque` list) means "not listed": values are only filled in where we're confident of them, and the app tells the rider to check their manual instead. These are typical values for recent model years and must still be confirmed against the owner's or service manual. 404 for a vehicle without a sheet; 400 without make or model.
