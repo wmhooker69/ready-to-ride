@@ -45,19 +45,27 @@ export async function requireAuth(req, res, next) {
     return next(new HttpError(401, 'Your login token is not valid. Please log in again.'));
   }
 
-  // A password reset bumps the user's tokenVersion, so a token made before
-  // it (say, on a stolen phone) stops working. Tokens from before this
+  // The auth routes only ever put a database id in "sub".
+  if (!mongoose.isValidObjectId(payload.sub)) {
+    return next(new HttpError(401, 'Your login token is not valid. Please log in again.'));
+  }
+
+  let user;
+  try {
+    user = await User.findById(payload.sub).select('tokenVersion').lean();
+  } catch (error) {
+    return next(error);
+  }
+  // A deleted account's token stops working at once, so nothing can be
+  // read or saved for an account that no longer exists.
+  if (!user) {
+    return next(new HttpError(401, 'This account no longer exists. Please sign up or log in again.'));
+  }
+  // A password change or reset bumps the user's tokenVersion, so a token made
+  // before it (say, on a stolen phone) stops working. Tokens from before this
   // check existed have no "v" and count as version 0.
-  if (mongoose.isValidObjectId(payload.sub)) {
-    let user;
-    try {
-      user = await User.findById(payload.sub).select('tokenVersion').lean();
-    } catch (error) {
-      return next(error);
-    }
-    if (user && (user.tokenVersion ?? 0) !== (payload.v ?? 0)) {
-      return next(new HttpError(401, 'Your password was changed. Please log in again.'));
-    }
+  if ((user.tokenVersion ?? 0) !== (payload.v ?? 0)) {
+    return next(new HttpError(401, 'Your password was changed. Please log in again.'));
   }
 
   req.userId = payload.sub;

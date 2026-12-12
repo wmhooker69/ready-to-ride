@@ -138,6 +138,16 @@ describe('your own account', () => {
     const after = await request(app).get('/users/me').set(alice.auth);
     expect(after.status).toBe(401);
     expect(after.body.message).toMatch(/no longer exists/);
+
+    // ...and every other protected route turns it away too, so nothing can
+    // be read or saved for the deleted account.
+    const list = await request(app).get('/api/bikes').set(alice.auth);
+    expect(list.status).toBe(401);
+    expect(list.body.message).toMatch(/no longer exists/);
+    const add = await request(app).post('/api/bikes').set(alice.auth)
+      .send({ type: 'trike', make: 'Harley-Davidson', model: 'Tri Glide', year: 2023 });
+    expect(add.status).toBe(401);
+    expect(await Bike.countDocuments({ owner: alice.id })).toBe(0);
   });
 });
 

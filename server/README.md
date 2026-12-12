@@ -55,6 +55,14 @@ It signs up two new users, creates a bike as the first, and checks that requests
 
 It uses whatever database the server is connected to: each run leaves two `smoke-...@example.com` users behind (the bike is deleted). Signup allows 5 tries a minute per address and each run uses 2, so a third run within a minute stops and asks you to wait.
 
+## Postman collection
+
+`postman/RideReady.postman_collection.json` calls every route with a test on each request (123 requests): CRUD on bikes, service records, maintenance tasks, documents, events and the course `/tasks`; clean `400 { message }` on bad input; rider B getting `404` on rider A's data; admin-only and job-secret routes; and a folder that checks the data is still there after a server restart.
+
+In Postman: Import the file, set the collection variable `baseUrl` (default `http://localhost:4000`), then run folders 1-11 in order. Folder 12 needs an `adminToken` variable (an account with role `admin`), and the dry-run job needs `jobSecret`. Restart the server, then run `13 After restart` and `14 Cleanup` (deletes the two `pm-...@example.com` riders). Use a local or test database: it creates real records. Signup and login allow 5 tries a minute, so run it against a server started with `NODE_ENV=test` or wait between runs.
+
+From the terminal: `npx newman run postman/RideReady.postman_collection.json --env-var baseUrl=http://localhost:4000 --folder "1 Public" ...`, with `--export-environment env.json` on the first run and `-e env.json` after the restart so the saved ids carry over.
+
 ## API
 
 All request and response bodies are JSON. Send `Content-Type: application/json` with POST and PUT requests.
