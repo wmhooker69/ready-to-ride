@@ -246,15 +246,22 @@ a { color: var(--blue); }
 /* A bike: details on top, Edit and Delete as a full-width pair below. */
 .bike { flex-direction: column; gap: 10px; }
 .bike .muted { margin: 0 0 4px; overflow-wrap: anywhere; }
-/* Name and details on the left, the vehicle type's drawing on the right. */
+/* Name and details on the left, the make's logo on the right. */
 .bike-head { display: flex; align-items: flex-start; gap: 12px; }
-.vehicle-icon {
+/* A white tile, so logos drawn on white look right in night mode too. */
+.make-logo {
   flex: none;
-  width: 76px;
-  height: auto;
-  aspect-ratio: 80 / 48;
-  color: var(--blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 64px;
+  padding: 6px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
+.make-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .bike-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bike-actions a,
 .bike-actions button {
@@ -610,7 +617,6 @@ body:has(.public-page) { padding: 0; }
   color: var(--text);
   text-decoration: none;
 }
-.brand svg { color: var(--blue); }
 .site-nav { display: flex; align-items: center; gap: 4px; }
 .site-nav a {
   min-height: var(--tap);
@@ -723,10 +729,6 @@ a.pill {
   /* Visually "Sign up"; screen readers still hear "Create account". */
   .label-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .label-short { display: inline; }
-}
-/* The narrowest phones: the bike icon alone stands for the name. */
-@media (max-width: 359px) {
-  .brand-name { display: none; }
 }
 
 /* ---- Landing: the three boxes under the banner ----------------------------- */

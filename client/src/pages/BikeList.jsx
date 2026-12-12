@@ -8,7 +8,7 @@ import BikeServices from '../components/BikeServices.jsx';
 import EmailPreferences from '../components/EmailPreferences.jsx';
 import PhoneSetting from '../components/PhoneSetting.jsx';
 import ChangePassword from '../components/ChangePassword.jsx';
-import VehicleIcon from '../components/VehicleIcon.jsx';
+import MakeLogo from '../components/MakeLogo.jsx';
 
 // /bikes: the logged-in rider's garage. GET /api/bikes for the list, and
 // DELETE /api/bikes/:id (after a confirm) from each row. ProtectedRoute
@@ -122,8 +122,8 @@ function BikeRow({ bike, onDeleted }) {
           {bike.vin && <p className="muted mono">VIN {bike.vin}</p>}
           {error && <p className="error" role="alert">{error}</p>}
         </div>
-        {/* The type's drawing fills the space to the right of the name. */}
-        <VehicleIcon type={bike.type} />
+        {/* The logo of the make entered for this bike, if there is one. */}
+        <MakeLogo make={bike.make} model={bike.model} />
       </div>
       <div className="bike-actions">
         <Link to={`/bikes/${bike._id}/edit`} aria-label={`Edit ${title}`}>Edit</Link>

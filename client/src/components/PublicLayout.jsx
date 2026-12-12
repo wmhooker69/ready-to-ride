@@ -15,12 +15,6 @@ export default function PublicLayout({ children }) {
         {/* Full width, so Log in / Create account sit in the top-right corner. */}
         <div className="site-header-inner">
           <Link to="/" className="brand" aria-label="RideReady home">
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2"
-                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-              <circle cx="5.5" cy="17" r="3.5" />
-              <circle cx="18.5" cy="17" r="3.5" />
-              <path d="M5.5 17 9 10h6l3.5 7M9 10 7.5 7H5M15 10l1.5-3H19" />
-            </svg>
             <span className="brand-name">RideReady</span>
           </Link>
           <nav className="site-nav" aria-label="Main">
