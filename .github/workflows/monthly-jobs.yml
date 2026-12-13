@@ -1,0 +1,73 @@
+# Runs RideReady's scheduled job: POST /api/jobs/monthly on the API.
+#   - every month: the "what's due" summary notification for each rider
+#   - October 1 and March 1: the winterize / de-winterize emails
+#     (server/services/seasonal.js picks the campaign from the date)
+#
+# Needs two repository secrets (GitHub > Settings > Secrets and variables > Actions):
+#   API_URL     https://ready-to-ride.onrender.com   (no slash at the end)
+#   JOB_SECRET  the same value as JOB_SECRET on Render
+#
+# Running it twice is safe: the server skips notifications and emails it
+# already made or sent.
+name: Monthly reminders and seasonal emails
+
+on:
+  schedule:
+    # 13:17 UTC on the 1st of every month (8:17 am Eastern in winter).
+    # Off the hour because GitHub delays jobs queued at :00.
+    - cron: "17 13 1 * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Run as if it were this day (YYYY-MM-DD). Leave empty for today. Example: 2026-10-01"
+        required: false
+        default: ""
+      dryRun:
+        description: "Dry run: report what would happen, save and send nothing"
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+
+jobs:
+  monthly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wake the API (Render's free plan sleeps when idle)
+        env:
+          API_URL: ${{ secrets.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then echo "::error::Add the API_URL repository secret"; exit 1; fi
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl -fsS --max-time 60 "$API_URL/health"; then echo; echo "API is up"; exit 0; fi
+            echo "Not up yet (attempt $attempt), waiting 20 s"
+            sleep 20
+          done
+          echo "::error::The API did not answer /health with the database connected"
+          exit 1
+
+      - name: Run the monthly job
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          JOB_SECRET: ${{ secrets.JOB_SECRET }}
+          RUN_DATE: ${{ github.event.inputs.date }}
+          DRY_RUN: ${{ github.event.inputs.dryRun || 'false' }}
+        run: |
+          if [ -z "$JOB_SECRET" ]; then echo "::error::Add the JOB_SECRET repository secret"; exit 1; fi
+          query="dryRun=$DRY_RUN"
+          if [ -n "$RUN_DATE" ]; then query="$query&date=$RUN_DATE"; fi
+
+          run_job() {
+            curl -sS --max-time 120 -o reply.json -w '%{http_code}' -X POST \
+              -H "x-job-secret: $JOB_SECRET" "$API_URL/api/jobs/monthly?$query"
+          }
+
+          status=$(run_job)
+          echo "Status $status"; cat reply.json; echo
+          if [ "$status" = "500" ]; then
+            # Some notifications or emails failed. Safe to retry once.
+            sleep 30
+            status=$(run_job)
+            echo "Retry status $status"; cat reply.json; echo
+          fi
+          if [ "$status" -ge 300 ]; then echo "::error::The monthly job answered $status"; exit 1; fi

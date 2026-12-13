@@ -13,6 +13,7 @@ import Documents from './pages/Documents.jsx';
 import BikeList from './pages/BikeList.jsx';
 import NewBike from './pages/NewBike.jsx';
 import EditBike from './pages/EditBike.jsx';
+import ServiceHistory from './pages/ServiceHistory.jsx';
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
             <Route path="/bikes" element={<BikeList />} />
             <Route path="/bikes/new" element={<NewBike />} />
             <Route path="/bikes/:id/edit" element={<EditBike />} />
+            <Route path="/bikes/:id/history" element={<ServiceHistory />} />
             <Route path="/maintenance" element={<Maintenance />} />
             {/* The old Tasks page became Maintenance records. */}
             <Route path="/tasks" element={<Navigate to="/maintenance" replace />} />

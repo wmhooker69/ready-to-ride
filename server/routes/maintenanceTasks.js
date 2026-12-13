@@ -7,11 +7,13 @@ import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
 import { isoDay, latestDay, parseDay } from '../utils/dates.js';
 import { taskDue } from '../services/dueItems.js';
+import { recommendedSchedule } from '../data/schedules.js';
 
 // A bike's maintenance schedule: recurring jobs such as "Oil change every
 // 5,000 miles or 12 months". Mounted at /api/bikes/:bikeId/tasks in app.js:
 //   GET    /api/bikes/:bikeId/tasks          soonest due first
 //   POST   /api/bikes/:bikeId/tasks
+//   POST   /api/bikes/:bikeId/tasks/apply-schedule  the maker's recommended jobs as tasks
 //   PUT    /api/bikes/:bikeId/tasks/:taskId  change any fields (e.g. "done today")
 //   DELETE /api/bikes/:bikeId/tasks/:taskId
 //
@@ -119,6 +121,45 @@ router.post('/', bikeIdRule, requireObjectBody, taskRules({ partial: false }), v
   const data = matchedData(req, { locations: ['body'] });
   const task = await MaintenanceTask.create({ ...toFields(data), owner: req.userId, bike: bike._id });
   res.status(201).json(toJson(task, bike));
+});
+
+// POST /api/bikes/:bikeId/tasks/apply-schedule   (no body)
+// Turns the maker's recommended schedule for this bike's make and model into
+// real tasks, counted from today and the bike's current odometer. Jobs the
+// bike already has a task for (same name) are skipped, so pressing it twice
+// adds nothing the second time.
+//   201 { added: [task, ...], skipped: ['Oil and filter change', ...] } when something was added
+//   200 { added: [], skipped: [...] } when the bike already had every job
+//   404 when we have no schedule for this make and model
+const sameTitle = (a, b) => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase();
+
+router.post('/apply-schedule', bikeIdRule, validate, async (req, res) => {
+  const bike = await ownBike(req);
+  const schedule = recommendedSchedule(bike.make, bike.model);
+  if (!schedule) {
+    throw new HttpError(404, `We don't have a recommended schedule for the ${bike.make} ${bike.model} yet. Add the tasks from your owner's manual instead.`);
+  }
+
+  const existing = await MaintenanceTask.find({ bike: bike._id, owner: req.userId }).select('title').lean();
+  const toAdd = schedule.tasks.filter((job) => !existing.some((t) => sameTitle(t.title, job.title)));
+  const skipped = schedule.tasks.filter((job) => !toAdd.includes(job)).map((job) => job.title);
+
+  const today = parseDay(isoDay(Date.now()));
+  const created = await MaintenanceTask.insertMany(
+    toAdd.map((job) => ({
+      ...job,
+      lastDoneOdometer: bike.odometer ?? 0,
+      lastDoneDate: today,
+      owner: req.userId,
+      bike: bike._id,
+    })),
+  );
+
+  res.status(created.length > 0 ? 201 : 200).json({
+    added: created.map((t) => toJson(t, bike)),
+    skipped,
+    note: schedule.note,
+  });
 });
 
 router.put('/:taskId', bikeIdRule, taskIdRule, requireObjectBody, taskRules({ partial: true }), validate, async (req, res) => {

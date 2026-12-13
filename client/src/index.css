@@ -857,3 +857,26 @@ a.box-action {
 @media (min-width: 960px) {
   .info-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
 }
+
+/* ---- Service history (/bikes/:id/history): printable for a buyer ---------- */
+.history-head { margin-bottom: 12px; }
+.history-head h2 { margin-bottom: 4px; }
+.table-scroll { overflow-x: auto; margin-top: 12px; }
+.history-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.history-table th,
+.history-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.history-table th { font-weight: 600; white-space: nowrap; }
+.history-table td:nth-child(1),
+.history-table td:nth-child(2),
+.history-table td:nth-child(5) { white-space: nowrap; }
+
+@media print {
+  .no-print, .app-nav, .skip-link { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  main.card, .card.wide { box-shadow: none !important; border: 0 !important; margin: 0 !important; padding: 0 !important; max-width: none !important; background: #fff !important; }
+  .service-history-page .muted { color: #333 !important; }
+  .table-scroll { overflow: visible; }
+  .history-table { font-size: 10pt; }
+  .history-table th, .history-table td { border-bottom: 1px solid #999; color: #000; }
+  .history-table tr { break-inside: avoid; }
+}

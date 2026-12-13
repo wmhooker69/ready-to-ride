@@ -7,7 +7,8 @@ import { formatDate } from '../vehicles.js';
 // On a garage bike card: the services logged for this bike, newest first.
 // These are the rider's lasting records (saved in the database with the
 // bike), shown here so the history stays with the vehicle. Shows the latest
-// few; "See all" opens the full list on the Maintenance page.
+// few; "See all" opens the full list on the Maintenance page, and "Print or
+// download history" opens the resale-ready history (/bikes/:id/history).
 const SHOWN = 3;
 
 export default function BikeServices({ bike, title }) {
@@ -66,6 +67,10 @@ export default function BikeServices({ bike, title }) {
             {state.records.length > SHOWN && (
               <> · <Link to={link} aria-label={`See all services for ${title}`}>See all</Link></>
             )}
+            {' · '}
+            <Link to={`/bikes/${bike._id}/history`} aria-label={`Printable service history for ${title}`}>
+              Print or download history
+            </Link>
           </p>
         </>
       )}

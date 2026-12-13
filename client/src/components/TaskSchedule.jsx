@@ -21,6 +21,8 @@ export default function TaskSchedule({ bike, refreshKey = 0 }) {
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(null); // null | 'new' | task id
   const [notice, setNotice] = useState(null);
+  const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,6 +40,37 @@ export default function TaskSchedule({ bike, refreshKey = 0 }) {
     setAttempt((n) => n + 1);
   }
 
+  // "Use the recommended schedule": the maker's intervals become real tasks,
+  // counted from today and the bike's odometer. Jobs already on the list are
+  // skipped, so pressing it twice is harmless.
+  async function applySchedule() {
+    setApplying(true);
+    setApplyError(null);
+    setNotice(null);
+    try {
+      const { added, skipped } = await api(`/api/bikes/${bike._id}/tasks/apply-schedule`, { method: 'POST' });
+      const addedText = added.length === 1 ? '1 recommended task' : `${added.length} recommended tasks`;
+      setNotice(
+        added.length === 0
+          ? 'Your schedule already has every recommended task.'
+          : `Added ${addedText}, counted from today at ${formatMiles(bike.odometer)}.` +
+            (skipped.length ? ` Already on your list: ${skipped.join(', ')}.` : '') +
+            " Check them against your owner's manual and edit any that differ.",
+      );
+      reload();
+    } catch (err) {
+      if (!isSessionExpired(err)) setApplyError(err.message);
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  const applyButton = (className) => (
+    <button type="button" className={className} onClick={applySchedule} disabled={applying} aria-busy={applying}>
+      {applying ? 'Adding the recommended schedule…' : 'Use the recommended schedule'}
+    </button>
+  );
+
   function saved(task, verb) {
     setEditing(null);
     setNotice(`${verb} ${task.title}.`);
@@ -49,14 +82,18 @@ export default function TaskSchedule({ bike, refreshKey = 0 }) {
       <div className="section-head">
         <h2>Maintenance schedule</h2>
         {editing !== 'new' && state.status === 'success' && (
-          <button type="button" className="secondary small" onClick={() => { setEditing('new'); setNotice(null); }}>
-            Add a task
-          </button>
+          <div className="card-actions">
+            {state.tasks.length > 0 && applyButton('quiet small')}
+            <button type="button" className="secondary small" onClick={() => { setEditing('new'); setNotice(null); }}>
+              Add a task
+            </button>
+          </div>
         )}
       </div>
       <p className="muted">Recurring jobs, e.g. an oil change every 9,300 miles or 12 months. We&apos;ll show when each is due.</p>
 
       {notice && <p className="success" role="status">{notice}</p>}
+      {applyError && <p className="error" role="alert">{applyError}</p>}
 
       {editing === 'new' && (
         <TaskForm bike={bike} onCancel={() => setEditing(null)} onSaved={(t) => saved(t, 'Added')} />
@@ -72,8 +109,14 @@ export default function TaskSchedule({ bike, refreshKey = 0 }) {
 
       {state.status === 'success' && state.tasks.length === 0 && editing !== 'new' && (
         <div className="empty-state">
-          <p className="muted">No tasks yet. Add one to be told when it&apos;s due.</p>
-          <button type="button" onClick={() => setEditing('new')}>Add your first task</button>
+          <p className="muted">
+            No tasks yet. Start from the maker&apos;s recommended intervals for the {bike.make} {bike.model},
+            or add your own.
+          </p>
+          <div className="card-actions">
+            {applyButton('')}
+            <button type="button" className="secondary" onClick={() => setEditing('new')}>Add your own task</button>
+          </div>
         </div>
       )}
 
