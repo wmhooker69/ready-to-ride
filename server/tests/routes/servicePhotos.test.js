@@ -60,7 +60,7 @@ describe('adding a work order photo', () => {
       res.on('end', () => cb(null, Buffer.concat(chunks)));
     }).expect(200);
     expect(get.headers['content-type']).toBe('image/jpeg');
-    expect(get.headers['cache-control']).toBe('private, max-age=300');
+    expect(get.headers['cache-control']).toBe('private, no-store');
     expect(get.headers['x-content-type-options']).toBe('nosniff');
     expect(Buffer.compare(get.body, JPEG)).toBe(0);
   });

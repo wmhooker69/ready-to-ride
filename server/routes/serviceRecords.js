@@ -240,8 +240,9 @@ router.put(
   },
 );
 
-// GET: the image itself. Never cached by shared caches; the owner's browser
-// may keep it briefly. nosniff so it is only ever treated as an image.
+// GET: the image itself. no-store: no cache (not even the browser's) keeps a
+// copy, so after logging out nobody on the same computer can get it back.
+// nosniff so it is only ever treated as an image.
 router.get('/:recordId/photo', bikeIdRule, recordIdRule, validate, async (req, res) => {
   const { record } = await ownRecord(req);
   const photo = await ServicePhoto.findOne({ record: record._id, owner: req.userId });
@@ -249,7 +250,7 @@ router.get('/:recordId/photo', bikeIdRule, recordIdRule, validate, async (req, r
   res.set({
     'Content-Type': photo.contentType,
     'Content-Length': String(photo.data.length),
-    'Cache-Control': 'private, max-age=300',
+    'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
     'Content-Disposition': 'inline',
   });
