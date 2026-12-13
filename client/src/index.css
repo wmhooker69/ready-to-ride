@@ -883,3 +883,18 @@ a.box-action {
   .history-table th, .history-table td { border-bottom: 1px solid #999; color: #000; }
   .history-table tr { break-inside: avoid; }
 }
+
+/* ---- Work order photos (components/WorkOrderPhoto.jsx) ------------------- */
+.photo-field { display: grid; gap: 6px; margin: 12px 0; }
+.photo-field .field-label { font-weight: 600; }
+.photo-preview { max-width: 220px; max-height: 220px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; }
+.work-order-photo { margin-top: 8px; }
+.photo-thumb { display: inline-block; margin: 4px 0; }
+.photo-thumb img { display: block; max-width: 220px; max-height: 220px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.photo-thumb.small img { max-width: 64px; max-height: 64px; border-radius: 6px; }
+.photo-thumb.small.muted, .photo-thumb.small.error { font-size: 0.8rem; }
+.bike-services li.has-photo { display: grid; grid-template-columns: 64px 1fr; column-gap: 10px; align-items: start; }
+.bike-services li.has-photo .photo-thumb { grid-row: span 2; margin: 0; }
+@media print {
+  .history-table .photo-thumb.small img { max-width: 90px; max-height: 90px; }
+}

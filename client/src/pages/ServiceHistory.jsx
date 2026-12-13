@@ -5,6 +5,7 @@ import { bikeTitle, formatMiles, typeLabel } from '../bikes.js';
 import { formatCost, formatDate } from '../vehicles.js';
 import AppNav from '../components/AppNav.jsx';
 import { downloadHistoryCsv } from '../history.js';
+import { PhotoThumb } from '../components/WorkOrderPhoto.jsx';
 
 /**
  * /bikes/:id/history: a bike's full service history, ready to hand to a
@@ -120,6 +121,7 @@ function HistorySheet({ bike, records, title }) {
                   <th scope="col">Shop</th>
                   <th scope="col">Cost</th>
                   <th scope="col">Notes</th>
+                  <th scope="col">Work order</th>
                 </tr>
               </thead>
               <tbody>
@@ -131,6 +133,7 @@ function HistorySheet({ bike, records, title }) {
                     <td>{r.shop || 'Owner'}</td>
                     <td>{r.cost == null ? '' : formatCost(r.cost)}</td>
                     <td>{r.notes}</td>
+                    <td>{r.photo ? <PhotoThumb bike={bike} record={r} size="small" alt={`Work order, ${formatDate(r.date)}`} /> : ''}</td>
                   </tr>
                 ))}
               </tbody>

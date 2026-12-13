@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import MaintenanceTask from '../models/MaintenanceTask.js';
 import Document from '../models/Document.js';
 import ServiceRecord from '../models/ServiceRecord.js';
+import ServicePhoto from '../models/ServicePhoto.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
@@ -192,6 +193,7 @@ router.delete('/:id', idRule, validate, async (req, res) => {
     MaintenanceTask.deleteMany({ bike: bike._id, owner: req.userId }),
     Document.deleteMany({ bike: bike._id, owner: req.userId }),
     ServiceRecord.deleteMany({ bike: bike._id, owner: req.userId }),
+    ServicePhoto.deleteMany({ bike: bike._id, owner: req.userId }),
   ]);
   res.json({ message: 'Bike deleted', id: bike._id });
 });

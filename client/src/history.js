@@ -13,8 +13,8 @@ export function historyCsv(bike, rows) {
   const lines = [
     ['Bike', `${bike.year} ${bike.make} ${bike.model}`, bike.nickname || '', bike.vin ? `VIN ${bike.vin}` : ''],
     [],
-    ['Date', 'Odometer (miles)', 'Work done', 'Shop', 'Cost (USD)', 'Notes'],
-    ...rows.map((r) => [r.date, r.odometer, r.services.join('; '), r.shop || 'Owner', r.cost ?? '', r.notes || '']),
+    ['Date', 'Odometer (miles)', 'Work done', 'Shop', 'Cost (USD)', 'Notes', 'Work order photo'],
+    ...rows.map((r) => [r.date, r.odometer, r.services.join('; '), r.shop || 'Owner', r.cost ?? '', r.notes || '', r.photo ? 'Yes (in RideReady)' : '']),
   ];
   return lines.map((line) => line.map(csvField).join(',')).join('\r\n');
 }

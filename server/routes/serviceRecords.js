@@ -3,6 +3,8 @@ import { body, checkExact, matchedData, param } from 'express-validator';
 import Bike, { ODOMETER_MAX } from '../models/Bike.js';
 import MaintenanceTask from '../models/MaintenanceTask.js';
 import ServiceRecord, { COST_MAX, SERVICE_NAME_MAX, SERVICES_MAX } from '../models/ServiceRecord.js';
+import ServicePhoto, { PHOTO_TYPES } from '../models/ServicePhoto.js';
+import { looksLikeImage, uploadImage } from '../middleware/upload.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
@@ -13,7 +15,14 @@ import { isoDay, latestDay, parseDay } from '../utils/dates.js';
 // Mounted at /api/bikes/:bikeId/services in app.js:
 //   GET    /api/bikes/:bikeId/services             newest first
 //   POST   /api/bikes/:bikeId/services             log a completed service
-//   DELETE /api/bikes/:bikeId/services/:recordId
+//   DELETE /api/bikes/:bikeId/services/:recordId      (its photo goes too)
+//   PUT    /api/bikes/:bikeId/services/:recordId/photo   add or replace the work order photo
+//                                                       (multipart/form-data, file in the field "image")
+//   GET    /api/bikes/:bikeId/services/:recordId/photo   the photo itself (owner only)
+//   DELETE /api/bikes/:bikeId/services/:recordId/photo
+//
+// Each record in a list comes back with photo: null, or { contentType, size,
+// updatedAt } when it has one; the client fetches the image with the token.
 //
 // The bike is always loaded with owner: req.userId, so someone else's bike
 // (or a record on it) gets the same 404 as one that doesn't exist.
@@ -94,9 +103,13 @@ async function ownBike(req) {
   return bike;
 }
 
-const toJson = (record) => {
+// photo: the record's ServicePhoto summary (no bytes), or null.
+const photoInfo = (photo) =>
+  photo ? { contentType: photo.contentType, size: photo.size, updatedAt: photo.updatedAt } : null;
+
+const toJson = (record, photo = null) => {
   const r = record.toObject ? record.toObject() : record;
-  return { ...r, date: isoDay(r.date) };
+  return { ...r, date: isoDay(r.date), photo: photoInfo(photo) };
 };
 
 // Same name, ignoring capitals and extra spaces: "oil and filter  change"
@@ -129,7 +142,12 @@ router.get('/', bikeIdRule, validate, async (req, res) => {
   const records = await ServiceRecord.find({ bike: bike._id, owner: req.userId })
     .sort({ date: -1, odometer: -1, createdAt: -1 })
     .lean();
-  res.json(records.map(toJson));
+  // Which records have a photo: one query, and no image bytes.
+  const photos = await ServicePhoto.find({ owner: req.userId, record: { $in: records.map((r) => r._id) } })
+    .select('record contentType size updatedAt')
+    .lean();
+  const byRecord = new Map(photos.map((p) => [String(p.record), p]));
+  res.json(records.map((r) => toJson(r, byRecord.get(String(r._id)))));
 });
 
 router.post('/', bikeIdRule, requireObjectBody, createRules, validate, async (req, res) => {
@@ -169,8 +187,80 @@ router.delete(
     const bike = await ownBike(req);
     const record = await ServiceRecord.findOneAndDelete({ _id: req.params.recordId, bike: bike._id, owner: req.userId });
     if (!record) throw new HttpError(404, 'Service record not found');
+    await ServicePhoto.deleteOne({ record: record._id, owner: req.userId });
     res.json({ message: 'Service record deleted', id: record._id });
   },
 );
+
+// ---- The work order photo ------------------------------------------------------
+
+const recordIdRule = param('recordId').isMongoId().withMessage('Service record id is not valid');
+
+async function ownRecord(req) {
+  const bike = await ownBike(req);
+  const record = await ServiceRecord.findOne({ _id: req.params.recordId, bike: bike._id, owner: req.userId });
+  if (!record) throw new HttpError(404, 'Service record not found');
+  return { bike, record };
+}
+
+// PUT: add or replace. The ids are checked and the record looked up before
+// the file is read, so nobody can upload against someone else's record.
+router.put(
+  '/:recordId/photo',
+  bikeIdRule,
+  recordIdRule,
+  validate,
+  async (req, res, next) => {
+    try {
+      await ownRecord(req);
+      next();
+    } catch (err) {
+      next(err);
+    }
+  },
+  uploadImage,
+  async (req, res) => {
+    const { bike, record } = await ownRecord(req);
+    const file = req.file;
+    if (!file) throw new HttpError(400, 'Choose a photo of the work order to upload (send it in the field "image").');
+    if (!PHOTO_TYPES.includes(file.mimetype)) {
+      throw new HttpError(400, 'The photo must be a JPEG, PNG or WebP image.');
+    }
+    // The browser's stated type can be faked: check the bytes really are that image.
+    if (!looksLikeImage(file.buffer, file.mimetype)) {
+      throw new HttpError(400, "That file isn't a real image. Take or choose a photo and try again.");
+    }
+
+    const photo = await ServicePhoto.findOneAndUpdate(
+      { record: record._id, owner: req.userId },
+      { owner: req.userId, bike: bike._id, record: record._id, contentType: file.mimetype, size: file.size, data: file.buffer },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    ).select('contentType size updatedAt');
+    res.json({ ...toJson(record, photo) });
+  },
+);
+
+// GET: the image itself. Never cached by shared caches; the owner's browser
+// may keep it briefly. nosniff so it is only ever treated as an image.
+router.get('/:recordId/photo', bikeIdRule, recordIdRule, validate, async (req, res) => {
+  const { record } = await ownRecord(req);
+  const photo = await ServicePhoto.findOne({ record: record._id, owner: req.userId });
+  if (!photo) throw new HttpError(404, 'This service has no photo.');
+  res.set({
+    'Content-Type': photo.contentType,
+    'Content-Length': String(photo.data.length),
+    'Cache-Control': 'private, max-age=300',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': 'inline',
+  });
+  res.send(photo.data);
+});
+
+router.delete('/:recordId/photo', bikeIdRule, recordIdRule, validate, async (req, res) => {
+  const { record } = await ownRecord(req);
+  const deleted = await ServicePhoto.findOneAndDelete({ record: record._id, owner: req.userId });
+  if (!deleted) throw new HttpError(404, 'This service has no photo.');
+  res.json({ message: 'Photo removed', record: toJson(record, null) });
+});
 
 export default router;

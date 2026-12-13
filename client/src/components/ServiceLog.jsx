@@ -3,6 +3,8 @@ import { api, isSessionExpired } from '../api.js';
 import { formatMiles } from '../bikes.js';
 import { blankService, toServiceBody, validateService } from '../serviceRecords.js';
 import { formatCost, formatDate } from '../vehicles.js';
+import { uploadServicePhoto } from '../photos.js';
+import WorkOrderPhoto from './WorkOrderPhoto.jsx';
 
 /**
  * One bike's own maintenance records: the "Log a service" form above the list
@@ -48,9 +50,14 @@ export default function ServiceLog({ bike, onOdometerChange, onTasksUpdated }) {
     setState((s) => ({ ...s, records: s.records.filter((r) => r._id !== id) }));
   }
 
+  // A record changed (its photo was added, replaced or removed).
+  function updated(record) {
+    setState((s) => ({ ...s, records: s.records.map((r) => (r._id === record._id ? { ...r, ...record } : r)) }));
+  }
+
   return (
     <>
-      <LogServiceForm key={bike._id} bike={bike} onSaved={added} />
+      <LogServiceForm key={bike._id} bike={bike} onSaved={added} onUpdated={updated} />
 
       <section className="my-records" aria-label="Your service records">
         <h2>Your service records</h2>
@@ -66,7 +73,7 @@ export default function ServiceLog({ bike, onOdometerChange, onTasksUpdated }) {
             <p className="empty-state">No services logged yet. Tick what was done above and press Save.</p>
           ) : (
             <ol className="service-list">
-              {state.records.map((r) => <RecordCard key={r._id} bike={bike} record={r} onDeleted={removed} />)}
+              {state.records.map((r) => <RecordCard key={r._id} bike={bike} record={r} onDeleted={removed} onUpdated={updated} />)}
             </ol>
           ))}
       </section>
@@ -74,8 +81,11 @@ export default function ServiceLog({ bike, onOdometerChange, onTasksUpdated }) {
   );
 }
 
-function LogServiceForm({ bike, onSaved }) {
+function LogServiceForm({ bike, onSaved, onUpdated }) {
   const [options, setOptions] = useState({ status: 'loading' });
+  const [photo, setPhoto] = useState(null); // the chosen File, uploaded after the record is saved
+  const [preview, setPreview] = useState(null);
+  const photoInput = useRef(null);
   const [values, setValues] = useState(() => blankService(bike));
   const [errors, setErrors] = useState({});
   const [error, setError] = useState(null);
@@ -96,6 +106,23 @@ function LogServiceForm({ bike, onSaved }) {
       });
     return () => controller.abort();
   }, [bike.make, bike.model]);
+
+  // A local preview of the chosen photo. The old preview is freed whenever
+  // the photo changes, and the last one when the form closes.
+  const previewUrl = useRef(null);
+  function pickPhoto(file) {
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = file ? URL.createObjectURL(file) : null;
+    setPhoto(file);
+    setPreview(previewUrl.current);
+  }
+  useEffect(() => () => { if (previewUrl.current) URL.revokeObjectURL(previewUrl.current); }, []);
+
+  function choosePhoto(event) {
+    pickPhoto(event.target.files?.[0] ?? null);
+    event.target.value = '';
+    setNotice(null);
+  }
 
   function update(event) {
     const { name, value } = event.target;
@@ -128,13 +155,28 @@ function LogServiceForm({ bike, onSaved }) {
       const record = await api(`/api/bikes/${bike._id}/services`, { method: 'POST', body: toServiceBody(values) });
       onSaved(record);
       setValues({ ...blankService(bike), odometer: String(Math.max(record.odometer, bike.odometer ?? 0)) });
-      setNotice(
+      const saved =
         `Saved: ${record.services.join(', ')}.` +
-          (record.odometerUpdated ? ` Odometer updated to ${formatMiles(record.odometer)}.` : '') +
-          (record.tasksUpdated?.length
-            ? ` Marked done in your schedule: ${record.tasksUpdated.map((t) => t.title).join(', ')}.`
-            : ''),
-      );
+        (record.odometerUpdated ? ` Odometer updated to ${formatMiles(record.odometer)}.` : '') +
+        (record.tasksUpdated?.length
+          ? ` Marked done in your schedule: ${record.tasksUpdated.map((t) => t.title).join(', ')}.`
+          : '');
+      setNotice(saved);
+
+      // The record is saved either way; the photo goes up after it. If the
+      // upload fails, say so: it can be added from the record below.
+      if (photo) {
+        setNotice(`${saved} Uploading the work order photo…`);
+        try {
+          onUpdated(await uploadServicePhoto(bike._id, record._id, photo));
+          setNotice(`${saved} Work order photo attached.`);
+        } catch (err) {
+          if (isSessionExpired(err)) return;
+          setNotice(saved);
+          setError(`The service was saved, but the photo didn't upload: ${err.message} Add it from the record below.`);
+        }
+        pickPhoto(null);
+      }
     } catch (err) {
       if (!isSessionExpired(err)) setError(err.message);
     } finally {
@@ -190,6 +232,22 @@ function LogServiceForm({ bike, onSaved }) {
         <textarea name="notes" rows={2} maxLength={1000} value={values.notes} onChange={update} />
       </Field>
 
+      <div className="photo-field">
+        <span className="field-label">Work order or receipt photo</span>
+        <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/*" capture="environment"
+               className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={choosePhoto} />
+        {preview && <img className="photo-preview" src={preview} alt="The chosen work order photo" />}
+        <div className="card-actions">
+          <button type="button" className="secondary small" onClick={() => photoInput.current?.click()} disabled={saving}>
+            {photo ? 'Choose a different photo' : 'Take or choose a photo'}
+          </button>
+          {photo && (
+            <button type="button" className="quiet small" onClick={() => pickPhoto(null)} disabled={saving}>Remove</button>
+          )}
+        </div>
+        <span className="muted">Optional. Shrunk before upload; only you can see it.</span>
+      </div>
+
       {error && <p className="error" role="alert">{error}</p>}
       {notice && <p className="success" role="status">{notice}</p>}
 
@@ -200,7 +258,7 @@ function LogServiceForm({ bike, onSaved }) {
   );
 }
 
-function RecordCard({ bike, record, onDeleted }) {
+function RecordCard({ bike, record, onDeleted, onUpdated }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState(null);
   const label = `${record.services.join(', ')} on ${formatDate(record.date)}`;
@@ -231,6 +289,7 @@ function RecordCard({ bike, record, onDeleted }) {
         {record.shop && <> · {record.shop}</>}
       </p>
       {record.notes && <p className="record-notes">{record.notes}</p>}
+      <WorkOrderPhoto bike={bike} record={record} onChange={onUpdated} />
       {error && <p className="error" role="alert">{error}</p>}
       <button type="button" className="quiet danger small" onClick={handleDelete} disabled={deleting}
               aria-label={`Delete ${label}`}>

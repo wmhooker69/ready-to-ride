@@ -7,6 +7,7 @@ import Task from '../models/Task.js';
 import MaintenanceTask from '../models/MaintenanceTask.js';
 import Document from '../models/Document.js';
 import ServiceRecord from '../models/ServiceRecord.js';
+import ServicePhoto from '../models/ServicePhoto.js';
 import Notification from '../models/Notification.js';
 import Event from '../models/Event.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -59,6 +60,7 @@ async function deleteAccount(userId) {
     Document.deleteMany({ owner: userId }),
     Notification.deleteMany({ user: userId }),
     ServiceRecord.deleteMany({ owner: userId }),
+    ServicePhoto.deleteMany({ owner: userId }),
     Event.deleteMany({ owner: userId }),
   ]);
   return User.findByIdAndDelete(userId);

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, isSessionExpired } from '../api.js';
 import { formatMiles } from '../bikes.js';
 import { formatDate } from '../vehicles.js';
+import { PhotoThumb } from './WorkOrderPhoto.jsx';
 
 // On a garage bike card: the services logged for this bike, newest first.
 // These are the rider's lasting records (saved in the database with the
@@ -53,7 +54,8 @@ export default function BikeServices({ bike, title }) {
         <>
           <ol>
             {state.records.slice(0, SHOWN).map((r) => (
-              <li key={r._id}>
+              <li key={r._id} className={r.photo ? 'has-photo' : undefined}>
+                {r.photo && <PhotoThumb bike={bike} record={r} size="small" alt={`Work order for ${r.services.join(', ')}`} />}
                 <strong>{r.services.join(', ')}</strong>
                 <span className="muted">
                   <time dateTime={r.date}>{formatDate(r.date)}</time> · {formatMiles(r.odometer)}
