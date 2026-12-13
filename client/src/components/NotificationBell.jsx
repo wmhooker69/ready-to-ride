@@ -12,6 +12,7 @@ export default function NotificationBell() {
   const [state, setState] = useState({ status: 'loading', unread: 0, notifications: [] });
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [actionError, setActionError] = useState(null); // marking read failed
   const wrapper = useRef(null);
 
   // Loads on every page (the bar is on every page), and again when opened.
@@ -52,19 +53,33 @@ export default function NotificationBell() {
     }));
   }
 
+  // Shown as read at once; if the server refuses, it goes back to unread
+  // and the panel says why (instead of quietly coming back after a reload).
   function read(note) {
     if (note.readAt) return;
+    setActionError(null);
     markedRead(note._id);
-    api(`/api/notifications/${note._id}/read`, { method: 'POST' }).catch(() => {});
+    api(`/api/notifications/${note._id}/read`, { method: 'POST' }).catch((err) => {
+      if (isSessionExpired(err)) return;
+      setState((s) => ({
+        ...s,
+        unread: s.unread + 1,
+        notifications: s.notifications.map((n) => (n._id === note._id ? { ...n, readAt: null } : n)),
+      }));
+      setActionError(`Couldn't mark "${note.title}" as read. ${err.message}`);
+    });
   }
 
   async function readAll() {
     const before = state;
+    setActionError(null);
     setState((s) => ({ ...s, unread: 0, notifications: s.notifications.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() })) }));
     try {
       await api('/api/notifications/read-all', { method: 'POST' });
     } catch (err) {
-      if (!isSessionExpired(err)) setState({ ...before, status: 'error', message: err.message });
+      if (isSessionExpired(err)) return;
+      setState(before); // put the unread ones back
+      setActionError(`Couldn't mark them as read. ${err.message}`);
     }
   }
 
@@ -89,6 +104,7 @@ export default function NotificationBell() {
             <h2>Notifications</h2>
             {unread > 0 && <button type="button" className="quiet small" onClick={readAll}>Mark all read</button>}
           </div>
+          {actionError && <p className="error" role="alert">{actionError}</p>}
           {state.status === 'loading' && <p aria-busy="true" className="muted">Loading…</p>}
           {state.status === 'error' && (
             <div role="alert">
