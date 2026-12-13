@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, isSessionExpired } from '../api.js';
 import { bikeTitle, formatMiles, typeLabel } from '../bikes.js';
 import AppNav from '../components/AppNav.jsx';
@@ -18,11 +18,18 @@ import MakeLogo from '../components/MakeLogo.jsx';
 // empty garage with a button to add the first bike, and the list.
 export default function BikeList() {
   const location = useLocation();
+  const navigate = useNavigate();
   // One of: loading | error (message) | success (bikes)
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   // A short note after adding, saving or deleting, e.g. "Saved Red Rocket."
   const [notice, setNotice] = useState(location.state?.notice ?? null);
+
+  // The note arrives with the navigation. Show it once, then take it off
+  // this history entry, so a refresh (or coming Back) doesn't show it again.
+  useEffect(() => {
+    if (location.state?.notice) navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location, navigate]);
 
   useEffect(() => {
     const controller = new AbortController();
