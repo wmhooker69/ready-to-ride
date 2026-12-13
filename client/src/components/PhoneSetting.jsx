@@ -8,6 +8,8 @@ import { formatPhone, normalizePhone, PHONE_MESSAGE } from '../validation.js';
 // GET /users/me, PUT /users/me/phone { phone, password }.
 export default function PhoneSetting() {
   const [phone, setPhone] = useState(undefined); // undefined while loading
+  const [loadError, setLoadError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [password, setPassword] = useState('');
@@ -19,10 +21,11 @@ export default function PhoneSetting() {
   useEffect(() => {
     const controller = new AbortController();
     api('/users/me', { signal: controller.signal })
-      .then((me) => setPhone(me?.phone ?? null))
-      .catch((err) => { if (err.name !== 'AbortError' && !isSessionExpired(err)) setPhone(null); });
+      .then((me) => { setLoadError(null); setPhone(me?.phone ?? null); })
+      // A failed load is an error, not "no phone saved".
+      .catch((err) => { if (err.name !== 'AbortError' && !isSessionExpired(err)) setLoadError(err.message); });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   async function save(event, remove = false) {
     event.preventDefault();
@@ -45,7 +48,17 @@ export default function PhoneSetting() {
 
   // Texting isn't set up on this server: nothing to offer (unless a number
   // was saved earlier, which can still be changed or removed).
-  if (phone === undefined || options === null || (!options.sms && !phone)) return null;
+  if (options === null || (!options.sms && !phone)) return null;
+  if (loadError) {
+    return (
+      <section className="phone-setting" role="alert">
+        <p className="error">Couldn&apos;t load your phone setting. {loadError}</p>
+        <button type="button" className="small"
+                onClick={() => { setLoadError(null); setAttempt((n) => n + 1); }}>Try again</button>
+      </section>
+    );
+  }
+  if (phone === undefined) return <p className="phone-setting muted" aria-busy="true">Loading your phone setting…</p>;
 
   return (
     <section className="phone-setting" aria-labelledby="phone-heading">

@@ -23,6 +23,7 @@ export default function AddEvent() {
   const [notice, setNotice] = useState(null);
   const [saving, setSaving] = useState(false);
   const [mine, setMine] = useState({ status: 'loading', events: [] });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -30,7 +31,7 @@ export default function AddEvent() {
       .then((events) => setMine({ status: 'success', events }))
       .catch((err) => { if (err.name !== 'AbortError' && !isSessionExpired(err)) setMine({ status: 'error', events: [], message: err.message }); });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   function update(event) {
     const { name, value } = event.target;
@@ -126,7 +127,13 @@ export default function AddEvent() {
       <section className="my-events" aria-labelledby="mine-heading">
         <h2 id="mine-heading">Your upcoming events</h2>
         {mine.status === 'loading' && <p className="muted" aria-busy="true">Loading…</p>}
-        {mine.status === 'error' && <p className="error" role="alert">{mine.message}</p>}
+        {mine.status === 'error' && (
+          <div role="alert">
+            <p className="error">Couldn&apos;t load your events. {mine.message}</p>
+            <button type="button" className="small"
+                    onClick={() => { setMine({ status: 'loading', events: [] }); setAttempt((n) => n + 1); }}>Try again</button>
+          </div>
+        )}
         {mine.status === 'success' && mine.events.length === 0 && <p className="muted">You haven&apos;t posted any upcoming events.</p>}
         {mine.events.length > 0 && (
           <ul className="doc-list">

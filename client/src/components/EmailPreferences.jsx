@@ -7,6 +7,7 @@ export default function EmailPreferences() {
   const [state, setState] = useState({ status: 'loading' });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -17,7 +18,7 @@ export default function EmailPreferences() {
         setState({ status: 'error', message: err.message });
       });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   async function change(event) {
     const on = event.target.checked;
@@ -34,8 +35,18 @@ export default function EmailPreferences() {
     }
   }
 
-  if (state.status === 'loading') return null;
-  if (state.status === 'error') return null; // a preference, not worth an error box on the garage
+  if (state.status === 'loading') {
+    return <p className="email-prefs muted" aria-busy="true">Loading your email setting…</p>;
+  }
+  if (state.status === 'error') {
+    return (
+      <div className="email-prefs" role="alert">
+        <p className="error">Couldn&apos;t load your email setting. {state.message}</p>
+        <button type="button" className="small"
+                onClick={() => { setState({ status: 'loading' }); setAttempt((n) => n + 1); }}>Try again</button>
+      </div>
+    );
+  }
 
   return (
     <section className="email-prefs" aria-label="Email preferences">
