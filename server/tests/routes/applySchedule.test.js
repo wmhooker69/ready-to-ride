@@ -44,6 +44,15 @@ describe('recommendedSchedule (data)', () => {
     expect(titles('Honda', 'Gold Wing Tour')).toContain('Final drive oil changed'); // shaft
   });
 
+  test("uses the model's own valve interval when it has one (Ducati)", () => {
+    const valve = (model) => recommendedSchedule('Ducati', model).tasks.find((t) => t.title === 'Valve clearance check').intervalMiles;
+    expect(valve('Panigale V4')).toBe(26000);
+    expect(valve('Streetfighter V4')).toBe(26000);
+    expect(valve('Multistrada V4')).toBe(36000);
+    expect(valve('Monster')).toBe(18000);
+    expect(valve('Scrambler Icon')).toBe(18000);
+  });
+
   test('is null for a vehicle we do not know', () => {
     expect(recommendedSchedule('Indian', 'Chieftain')).toBeNull();
   });

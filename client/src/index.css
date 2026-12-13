@@ -860,6 +860,9 @@ a.box-action {
 
 /* ---- Service history (/bikes/:id/history): printable for a buyer ---------- */
 .history-head { margin-bottom: 12px; }
+/* Print, Download and Back side by side, each as wide as its words. */
+.service-history-page .card-actions { align-items: center; gap: 12px; }
+.service-history-page .card-actions button { width: auto; margin-top: 0; padding-left: 18px; padding-right: 18px; }
 .history-head h2 { margin-bottom: 4px; }
 .table-scroll { overflow-x: auto; margin-top: 12px; }
 .history-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }

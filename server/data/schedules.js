@@ -83,7 +83,11 @@ export function recommendedSchedule(make, model) {
   const { maker, entry } = found;
 
   const jobs = (MAKER_JOBS[maker.schedule] ?? [])
-    .filter(([title]) => !(title === 'Coolant replaced' && entry.cooling === 'air'));
+    .filter(([title]) => !(title === 'Coolant replaced' && entry.cooling === 'air'))
+    // Some models carry their own valve interval (Ducati: 18,000 mi Desmo on the
+    // Monster and Scrambler, 26,000 mi on the V4s, 36,000 mi on the Multistrada V4).
+    .map(([title, miles, months]) =>
+      (title === 'Valve clearance check' && entry.valveMiles ? [title, entry.valveMiles, months] : [title, miles, months]));
   if (DRIVE_JOB[entry.drive]) jobs.push(DRIVE_JOB[entry.drive]);
 
   return {
