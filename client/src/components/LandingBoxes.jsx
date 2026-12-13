@@ -15,6 +15,13 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// The API is on Render's free plan, which sleeps when nobody has visited for
+// a while and takes up to about a minute to wake. Past SLOW_MS the box says
+// so; past TIMEOUT_MS it gives up and offers Try again.
+export const SLOW_MS = 5000;
+export const TIMEOUT_MS = 75000;
+export const WAKING_MESSAGE = 'Waking up the server. The first visit in a while can take up to a minute.';
+
 const KIND_LABELS = { 'bike-night': 'Bike night', 'group-ride': 'Group ride', anniversary: 'Anniversary party', other: 'Event' };
 
 function formatTime(hhmm) {
@@ -64,13 +71,16 @@ export function LocalEvents({ state, onStateChange }) {
   const [result, setResult] = useState({ status: 'loading', events: [] });
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
+  const [slow, setSlow] = useState(false); // still waiting after SLOW_MS
 
   useEffect(() => {
     const controller = new AbortController();
-    api(`/api/events${state ? `?state=${state}` : ''}`, { auth: false, signal: controller.signal })
-      .then((events) => setResult({ status: 'success', events: Array.isArray(events) ? events : [] }))
-      .catch((err) => { if (err.name !== 'AbortError') setResult({ status: 'error', events: [], message: err.message }); });
-    return () => controller.abort();
+    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
+    const done = () => { clearTimeout(slowTimer); setSlow(false); };
+    api(`/api/events${state ? `?state=${state}` : ''}`, { auth: false, signal: controller.signal, timeout: TIMEOUT_MS })
+      .then((events) => { done(); setResult({ status: 'success', events: Array.isArray(events) ? events : [] }); })
+      .catch((err) => { if (err.name !== 'AbortError') { done(); setResult({ status: 'error', events: [], message: err.message }); } });
+    return () => { clearTimeout(slowTimer); controller.abort(); };
   }, [state, attempt]);
 
   const shown = open ? result.events : result.events.slice(0, SHOW);
@@ -87,7 +97,8 @@ export function LocalEvents({ state, onStateChange }) {
           {Object.entries(US_STATES).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
         </select>
       </label>
-      {result.status === 'loading' && <p className="muted" aria-busy="true">Loading events…</p>}
+      {slow && <p className="muted" role="status" aria-busy="true">{WAKING_MESSAGE}</p>}
+      {result.status === 'loading' && !slow && <p className="muted" aria-busy="true">Loading events…</p>}
       {result.status === 'error' && (
         <div role="alert">
           <p className="error">Couldn&apos;t load events. {result.message}</p>

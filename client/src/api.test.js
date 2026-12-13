@@ -204,3 +204,65 @@ describe('401 handling', () => {
     expect(heard).not.toHaveBeenCalled();
   });
 });
+
+describe('timeout', () => {
+  // A fetch that never answers on its own; it rejects only when aborted,
+  // like the browser's. Records the signal it was given.
+  function hang() {
+    const fetchMock = vi.fn((url, { signal }) => new Promise((resolve, reject) => {
+      const stop = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
+      if (signal?.aborted) stop();
+      signal?.addEventListener('abort', stop);
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  test('gives up with a friendly ApiError (status 0) when the server is too slow', async () => {
+    vi.useFakeTimers();
+    hang();
+    const { api, ApiError, TIMEOUT_MESSAGE } = await loadApi();
+
+    const call = api('/api/events', { auth: false, timeout: 75000 });
+    const caught = call.catch((e) => e);
+    await vi.advanceTimersByTimeAsync(74999);
+    await vi.advanceTimersByTimeAsync(1);
+    const err = await caught;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.message).toBe(TIMEOUT_MESSAGE);
+    expect(err.status).toBe(0);
+  });
+
+  test('a reply before the timeout is returned as usual', async () => {
+    vi.useFakeTimers();
+    answer(200, [{ title: 'Bike night' }]);
+    const { api } = await loadApi();
+
+    await expect(api('/api/events', { timeout: 75000 })).resolves.toEqual([{ title: 'Bike night' }]);
+    expect(vi.getTimerCount()).toBe(0); // timer cleared
+  });
+
+  test("the caller's own cancel is still an AbortError, not a timeout", async () => {
+    vi.useFakeTimers();
+    hang();
+    const { api } = await loadApi();
+    const controller = new AbortController();
+
+    const caught = api('/api/events', { timeout: 75000, signal: controller.signal }).catch((e) => e);
+    controller.abort();
+    const err = await caught;
+    expect(err.name).toBe('AbortError');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('without a timeout, the caller signal is passed straight to fetch', async () => {
+    const fetchMock = answer(200, {});
+    const { api } = await loadApi();
+    const controller = new AbortController();
+
+    await api('/api/events', { signal: controller.signal });
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
+  });
+});
