@@ -9,10 +9,13 @@ import { HttpError } from '../utils/httpError.js';
 import { DAY_PATTERN, isoDay, parseDay } from '../utils/dates.js';
 import { US_STATES } from '../data/states.js';
 import { CLEAN_MESSAGE, isClean } from '../utils/cleanText.js';
+import { eventEndsAt } from '../utils/eventTime.js';
 
 // Local events riders post for each other (the landing page's Local
 // Events box). Mounted at /api/events:
-//   GET    /api/events?state=NC   upcoming events, soonest first (no login)
+//   GET    /api/events?state=NC   upcoming events, soonest first (no login);
+//                                 an event leaves the list when its date and
+//                                 start time pass (models/Event.js)
 //   GET    /api/events/mine       the ones you posted (login)
 //   POST   /api/events            post one (login)
 //   DELETE /api/events/:id        delete one you posted (admins: any)
@@ -25,7 +28,11 @@ const LIST_LIMIT = 50;
 const MAX_DAYS_AHEAD = 730;
 const DAY = 24 * 60 * 60 * 1000;
 
-// Yesterday, so an event today still shows wherever it's still today.
+// Not over yet: its date and start time haven't passed in its own state.
+const notOver = () => ({ endsAt: { $gt: new Date() } });
+
+// Yesterday, so a date that is still today somewhere passes the first check;
+// the exact time is checked against the event's own state after that.
 const fromDay = () => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) - DAY);
 
 // What everyone sees: the event, without who posted it.
@@ -48,7 +55,7 @@ router.get(
   validate,
   async (req, res) => {
     const { state } = matchedData(req);
-    const events = await Event.find({ date: { $gte: fromDay() }, ...(state ? { state } : {}) })
+    const events = await Event.find({ ...notOver(), ...(state ? { state } : {}) })
       .sort({ date: 1, time: 1, _id: 1 })
       .limit(LIST_LIMIT)
       .lean();
@@ -57,7 +64,7 @@ router.get(
 );
 
 router.get('/mine', requireAuth, async (req, res) => {
-  const events = await Event.find({ owner: req.userId, date: { $gte: fromDay() } }).sort({ date: 1, time: 1 }).lean();
+  const events = await Event.find({ owner: req.userId, ...notOver() }).sort({ date: 1, time: 1 }).lean();
   res.json(events.map(publicEvent));
 });
 
@@ -96,11 +103,15 @@ router.post(
   ], { message: 'Send only title, kind, date, time, venue, city, state and link.' }),
   validate,
   async (req, res) => {
-    const upcoming = await Event.countDocuments({ owner: req.userId, date: { $gte: fromDay() } });
+    const values = matchedData(req);
+    // Today, but the start time has already gone by where the event is.
+    if (eventEndsAt({ date: parseDay(values.date), time: values.time, state: values.state }) <= new Date()) {
+      throw new HttpError(400, values.time ? 'That time has already passed' : 'The date has already passed');
+    }
+    const upcoming = await Event.countDocuments({ owner: req.userId, ...notOver() });
     if (upcoming >= MAX_UPCOMING_PER_RIDER) {
       throw new HttpError(429, `You can have up to ${MAX_UPCOMING_PER_RIDER} upcoming events posted at once. Delete one to add another.`);
     }
-    const values = matchedData(req);
     const event = await Event.create({
       ...values,
       date: parseDay(values.date),

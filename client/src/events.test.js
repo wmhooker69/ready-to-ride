@@ -12,3 +12,8 @@ test('missing and bad fields', () => {
   });
 });
 test('today is fine', () => expect(validateEvent({ ...ok, date: '2027-01-01' }, '2027-01-01')).toEqual({}));
+test('today with a start time that has already gone by is refused; later today is fine', () => {
+  expect(validateEvent({ ...ok, date: '2027-01-01', time: '09:00' }, '2027-01-01', '14:30')).toEqual({ time: 'That time has already passed' });
+  expect(validateEvent({ ...ok, date: '2027-01-01', time: '18:30' }, '2027-01-01', '14:30')).toEqual({});
+  expect(validateEvent({ ...ok, date: '2027-01-02', time: '09:00' }, '2027-01-01', '14:30')).toEqual({});
+});

@@ -4,7 +4,7 @@ import AppNav from '../components/AppNav.jsx';
 import Field from '../components/Field.jsx';
 import { api, isSessionExpired } from '../api.js';
 import { savedState, US_STATES } from '../data/states.js';
-import { todayLocal, validateEvent } from '../events.js';
+import { EVENT_ENDS_HINT, todayLocal, validateEvent } from '../events.js';
 
 // Post a local event (bike night, group ride, anniversary party) for the
 // landing page's Local Events box, and see or delete the ones you posted.
@@ -100,7 +100,7 @@ export default function AddEvent() {
           <Field label="Date" error={errors.date}>
             <input name="date" type="date" min={todayLocal()} value={values.date} onChange={update} disabled={saving} />
           </Field>
-          <Field label="Start time (optional)" error={errors.time}>
+          <Field label="Start time (optional)" error={errors.time} hint={EVENT_ENDS_HINT}>
             <input name="time" type="time" value={values.time} onChange={update} disabled={saving} />
           </Field>
         </div>
