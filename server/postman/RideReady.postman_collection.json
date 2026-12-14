@@ -3752,6 +3752,1146 @@
           ]
         }
       ]
+    },
+    {
+      "name": "15 No Authorization header: 401 on every protected route",
+      "description": "Every route that needs a login, called with no Authorization header at all. First a read and a write on bikes (the main resource; the POST body is a valid bike, so only the missing login can stop it), then every other protected route. Each must answer 401 { message } and return no data. Safe on any server: nothing is created. To confirm in the database, count bikes with nickname noauth-<run> before and after (none should exist). /api/jobs/monthly is left out: it uses the x-job-secret header, not a login (folder 11 covers it).",
+      "item": [
+        {
+          "name": "GET /api/bikes (Read: list bikes)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/bikes (Write: create a bike (valid body))",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\": \"motorcycle\", \"make\": \"Honda\", \"model\": \"Rebel 500\", \"year\": 2023, \"nickname\": \"noauth-{{run}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/bikes/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /api/bikes/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"nickname\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/bikes/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/bikes/:id/services",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/services"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/bikes/:id/services",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/services",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"services\": [\"Oil change\"], \"date\": \"2026-12-01\", \"odometer\": 100}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/bikes/:id/services/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/services/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/bikes/:id/services/:id/photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/services/000000000000000000000000/photo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /api/bikes/:id/services/:id/photo",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/services/000000000000000000000000/photo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/bikes/:id/services/:id/photo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/services/000000000000000000000000/photo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/bikes/:id/tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/tasks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/bikes/:id/tasks",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Check tire pressure\", \"intervalMiles\": 500}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/bikes/:id/tasks/apply-schedule",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/tasks/apply-schedule"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /api/bikes/:id/tasks/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/tasks/000000000000000000000000",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/bikes/:id/tasks/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000/tasks/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/documents",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/documents"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/documents",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/documents",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"Insurance card\", \"kind\": \"insurance\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/documents/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/documents/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /api/documents/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/documents/000000000000000000000000",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/documents/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/documents/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/events/mine",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/mine"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/events",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"No-auth ride\", \"kind\": \"group-ride\", \"date\": \"2027-05-14\", \"time\": \"18:30\", \"venue\": \"Main St\", \"city\": \"Raleigh\", \"state\": \"NC\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /api/events/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/events/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/notifications/read-all",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications/read-all"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/notifications/:id/read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications/000000000000000000000000/read"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/recalls/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/recalls/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /api/items",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/items"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/items",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /api/items/:id/image",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/items/000000000000000000000000/image"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /api/hello",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/hello",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"message\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /tasks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tasks"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /tasks",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /tasks/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/tasks/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /tasks/:id",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/tasks/000000000000000000000000",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /tasks/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/tasks/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /users/me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /users/me/preferences",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me/preferences",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"emailReminders\": false}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /users/me/phone",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me/phone",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phone\": \"\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PUT /users/me/password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"a\", \"newPassword\": \"b\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /users/me",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\": \"x\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /users/:id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE /users/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/users/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no Authorization header was sent', () => pm.expect(pm.request.headers.has('Authorization')).to.be.false);",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('says to log in, as { message }', () => pm.expect(pm.response.json().message).to.match(/^You need to log in first/));",
+                  "pm.test('nothing created or returned (no _id, no data)', () => { const j = pm.response.json(); pm.expect(Object.keys(j)).to.eql(['message']); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
