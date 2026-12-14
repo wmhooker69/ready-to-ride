@@ -1,16 +1,13 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import morgan from 'morgan';
-import { requestTimer } from './middleware/logger.js';
+import { requestLogger, requestTimer } from './middleware/logger.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import healthRouter from './routes/health.js';
-import helloRouter from './routes/hello.js';
 import tasksRouter from './routes/tasks.js';
 import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
 import weatherRouter from './routes/weather.js';
-import itemsRouter from './routes/items.js';
 import bikesRouter from './routes/bikes.js';
 import serviceRecordsRouter from './routes/serviceRecords.js';
 import maintenanceTasksRouter from './routes/maintenanceTasks.js';
@@ -21,7 +18,6 @@ import jobsRouter from './routes/jobs.js';
 import emailRouter from './routes/email.js';
 import notificationsRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
-import { uploadDir } from './storage/storeFile.js';
 import { HttpError } from './utils/httpError.js';
 
 // Builds the Express app without connecting to a database or listening on a
@@ -42,10 +38,8 @@ app.use(cors({ origin: CLIENT_URL }));
 
 // Skip request logging during tests so Jest output stays readable.
 if (process.env.NODE_ENV !== 'test') {
-  // Log the path only, never the query string: links such as
-  // /api/email/unsubscribe?u=...&t=<token> carry secrets there.
-  morgan.token('path-only', (req) => (req.originalUrl || req.url).split('?')[0]);
-  app.use(morgan(':method :path-only :status :response-time ms - :res[content-length]'));
+  // Path only, never the query string or body (see middleware/logger.js).
+  app.use(requestLogger());
   app.use(requestTimer);
 }
 app.use(express.json());
@@ -65,9 +59,6 @@ app.get('/', (req, res) => {
 
 app.use('/health', healthRouter);
 
-// Hello routes (see routes/hello.js).
-app.use('/api/hello', helloRouter);
-
 // Tasks routes (see routes/tasks.js).
 app.use('/tasks', tasksRouter);
 
@@ -80,10 +71,6 @@ app.use('/api/auth', authRouter);
 
 // Weather routes (see routes/weather.js): GET /api/weather?city=...
 app.use('/api/weather', weatherRouter);
-
-// Item routes (see routes/items.js): GET and POST /api/items,
-// POST /api/items/:id/image.
-app.use('/api/items', itemsRouter);
 
 // Bike routes (see routes/bikes.js): the logged-in user's own bikes,
 // GET/POST /api/bikes and GET/PUT/DELETE /api/bikes/:id.
@@ -118,11 +105,6 @@ app.use('/api/notifications', notificationsRouter);
 // Local events riders post for each other (see routes/events.js).
 app.use('/api/events', eventsRouter);
 
-// Uploaded images, as saved by storage/storeFile.js. nosniff makes browsers
-// trust the image Content-Type instead of guessing from the contents.
-app.use('/uploads', express.static(uploadDir(), {
-  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
-}));
 
 // 404 catch-all: runs only if no route above matched. Must come after all
 // routes and before the error handler.

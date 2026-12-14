@@ -6,13 +6,12 @@ export const IMAGE_TYPES = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
-  'image/gif': 'gif',
 };
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 // multer config: keep the upload in memory (req.file.buffer) instead of
-// writing it to disk, so storeFile decides where it goes.
+// writing it to disk; the route stores it in MongoDB (ServicePhoto).
 const upload = multer({
   storage: multer.memoryStorage(),
 
@@ -24,7 +23,7 @@ const upload = multer({
   // else raises UNSUPPORTED_FILE_TYPE (→ 400 in errorHandler.js).
   fileFilter: (req, file, cb) => {
     if (IMAGE_TYPES[file.mimetype]) return cb(null, true);
-    const error = new Error(`Only ${Object.keys(IMAGE_TYPES).join(', ')} images are allowed (got ${file.mimetype}).`);
+    const error = new Error('The photo must be a JPEG, PNG or WebP image.');
     error.code = 'UNSUPPORTED_FILE_TYPE';
     cb(error);
   },
@@ -44,8 +43,6 @@ export function looksLikeImage(buffer, mimetype) {
       return starts(0xff, 0xd8, 0xff);
     case 'image/png':
       return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
-    case 'image/gif':
-      return buffer.subarray(0, 6).toString('ascii').startsWith('GIF8');
     case 'image/webp':
       return buffer.subarray(0, 4).toString('ascii') === 'RIFF' && buffer.subarray(8, 12).toString('ascii') === 'WEBP';
     default:

@@ -2,7 +2,6 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../../app.js';
-import { MESSAGE_MAX } from '../../routes/hello.js';
 
 // Garbage found by the Postman "18 Garbage input" folder, kept here as tests.
 let mongo;
@@ -34,26 +33,6 @@ describe('a list where one choice is expected is refused cleanly, with no databa
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(new RegExp(`^${message}`));
     expect(res.body.message).not.toMatch(/Cast to|path/);
-  });
-});
-
-describe('PUT /api/hello', () => {
-  test(`at most ${MESSAGE_MAX} characters, trimmed`, async () => {
-    const tooLong = await request(app).put('/api/hello').set(auth).send({ message: 'A'.repeat(MESSAGE_MAX + 1) });
-    expect(tooLong.status).toBe(400);
-    expect(tooLong.body.message).toBe(`Message must be ${MESSAGE_MAX} characters or fewer`);
-    const ok = await request(app).put('/api/hello').set(auth).send({ message: `  ${'A'.repeat(MESSAGE_MAX)}  ` }).expect(200);
-    expect(ok.body.message).toBe('A'.repeat(MESSAGE_MAX));
-    await request(app).put('/api/hello').set(auth).send({ message: 'hello' }).expect(200);
-  });
-
-  test('only { message }: other fields, lists and non-text are refused', async () => {
-    for (const body of [{ message: 'hi', owner: 'x' }, JSON.parse('{"message":"hi","__proto__":{"role":"admin"}}'), [], { message: { $gt: '' } }, { message: 12345 }]) {
-      const res = await request(app).put('/api/hello').set(auth).send(body);
-      expect(res.status).toBe(400);
-      expect(Object.keys(res.body)).toEqual(['message']);
-    }
-    expect((await request(app).get('/api/hello')).body.message).toBe('hello');
   });
 });
 
