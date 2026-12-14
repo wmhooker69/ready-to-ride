@@ -65,10 +65,13 @@ function describe(err) {
     return { status: err.status, message: 'The request body could not be read. Send JSON with Content-Type: application/json.' };
   }
 
-  // Backstop: a schema rule failed. Route checks normally catch these first;
-  // the schema messages are written for callers, so pass them through.
+  // Backstop: a schema rule failed. Route checks normally catch these first.
+  // Our schemas' own messages are written for callers and pass through;
+  // Mongoose's built-in ones ("Cast to Number failed for value ... at path
+  // ... for model ...") name models and echo raw values, so those become a
+  // plain sentence about the field.
   if (err.name === 'ValidationError') {
-    return { status: 400, message: Object.values(err.errors).map((e) => e.message).join('. ') };
+    return { status: 400, message: Object.values(err.errors).map(fieldMessage).join('. ') };
   }
 
   // Backstop: an id or value could not be converted, e.g. /tasks/abc.
@@ -85,4 +88,12 @@ function describe(err) {
   }
 
   return { status: 500, message: 'Internal server error' };
+}
+
+// One field's schema error, safe to show: ours as written, Mongoose's own
+// (casts, and default messages that mention paths or models) as a plain sentence.
+const MONGOOSE_WORDING = /Cast to|for model|Path `|for path|`.*` is (not a valid|invalid)|is (less|more) than minimum|exceeds the maximum/;
+function fieldMessage(e) {
+  if (e.name === 'CastError' || MONGOOSE_WORDING.test(e.message)) return `The ${e.path ?? 'value'} value is not valid`;
+  return e.message;
 }

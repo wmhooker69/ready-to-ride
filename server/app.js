@@ -35,11 +35,17 @@ const app = express();
 // wildcard. Set CLIENT_URL in .env to change it; without it, the Vite dev
 // client (http://localhost:5173) is allowed.
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+// Don't announce what the server runs on (Express adds "X-Powered-By: Express").
+app.disable('x-powered-by');
+
 app.use(cors({ origin: CLIENT_URL }));
 
 // Skip request logging during tests so Jest output stays readable.
 if (process.env.NODE_ENV !== 'test') {
-  app.use(morgan('dev'));
+  // Log the path only, never the query string: links such as
+  // /api/email/unsubscribe?u=...&t=<token> carry secrets there.
+  morgan.token('path-only', (req) => (req.originalUrl || req.url).split('?')[0]);
+  app.use(morgan(':method :path-only :status :response-time ms - :res[content-length]'));
   app.use(requestTimer);
 }
 app.use(express.json());
