@@ -4892,6 +4892,464 @@
           ]
         }
       ]
+    },
+    {
+      "name": "16 Rider B vs rider A's record",
+      "description": "Self-contained ownership check. Logs in as rider A, creates a bike and grabs its ID from A's list; logs in as rider B (a valid token, proven by GET /users/me) and, with B's token, GETs, PUTs and DELETEs A's bike by ID. Each must be 404 { message: 'Bike not found' }, the same as for an ID that doesn't exist, with none of A's data. Then A checks the bike is unchanged and still A's, and both riders are deleted. Uses pm-own-a/b-<run>@example.com; does 2 signups and 2 logins (the limit is 5 a minute).",
+      "item": [
+        {
+          "name": "A: sign up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/signup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Owner A\",\n  \"email\": \"pm-own-a-{{run}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A: log in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pm-own-a-{{run}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('ownTokenA', pm.response.json().token);",
+                  "pm.collectionVariables.set('ownUserA', pm.response.json().user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A: create a bike",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"motorcycle\",\n  \"make\": \"Harley-Davidson\",\n  \"model\": \"Street Glide\",\n  \"year\": 2023,\n  \"nickname\": \"A's Street Glide\",\n  \"vin\": \"1HD1KTP19PB000001\",\n  \"odometer\": 4200\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A: list my bikes and grab one ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const bikes = pm.response.json();",
+                  "pm.test('status 200, one bike', () => { pm.response.to.have.status(200); pm.expect(bikes).to.have.length(1); });",
+                  "pm.collectionVariables.set('ownBikeId', bikes[0]._id);",
+                  "pm.collectionVariables.set('ownBikeUpdatedAt', bikes[0].updatedAt);",
+                  "console.log(\"A's bike id:\", bikes[0]._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: sign up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/signup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Rider B\",\n  \"email\": \"pm-own-b-{{run}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: log in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pm-own-b-{{run}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('ownTokenB', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: my token is valid (GET /users/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200, and it is B', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().email).to.match(/^pm-own-b-/); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: GET A's bike by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/{{ownBikeId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404 (not 200, not 403: B is not told the bike exists)', () => pm.response.to.have.status(404));",
+                  "pm.test('only { message: \"Bike not found\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Bike not found' }));",
+                  "pm.test(\"none of A's data in the reply\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(pm.collectionVariables.get('ownBikeId')); pm.expect(t).to.not.include(\"A's Street Glide\"); pm.expect(t).to.not.include('1HD1KTP19PB000001'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: PUT A's bike (try to change it)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/{{ownBikeId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nickname\": \"Hacked by B\",\n  \"odometer\": 999999\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404 (not 200, not 403: B is not told the bike exists)', () => pm.response.to.have.status(404));",
+                  "pm.test('only { message: \"Bike not found\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Bike not found' }));",
+                  "pm.test(\"none of A's data in the reply\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(pm.collectionVariables.get('ownBikeId')); pm.expect(t).to.not.include(\"A's Street Glide\"); pm.expect(t).to.not.include('1HD1KTP19PB000001'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: DELETE A's bike",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/{{ownBikeId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 404 (not 200, not 403: B is not told the bike exists)', () => pm.response.to.have.status(404));",
+                  "pm.test('only { message: \"Bike not found\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Bike not found' }));",
+                  "pm.test(\"none of A's data in the reply\", () => { const t = pm.response.text(); pm.expect(t).to.not.include(pm.collectionVariables.get('ownBikeId')); pm.expect(t).to.not.include(\"A's Street Glide\"); pm.expect(t).to.not.include('1HD1KTP19PB000001'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: same 404 for an ID that doesn't exist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/000000000000000000000000"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"same 404 and message as for A's bike\", () => { pm.response.to.have.status(404); pm.expect(pm.response.json()).to.eql({ message: 'Bike not found' }); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B: my own list doesn't include A's bike",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200, empty', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A: my bike is still there, unchanged",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes/{{ownBikeId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('not changed by B', () => { pm.expect(b.nickname).to.eql(\"A's Street Glide\"); pm.expect(b.odometer).to.eql(4200); pm.expect(b.updatedAt).to.eql(pm.collectionVariables.get('ownBikeUpdatedAt')); });",
+                  "pm.test('still owned by A', () => pm.expect(b.owner).to.eql(pm.collectionVariables.get('ownUserA')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup: delete B",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup: delete A (and A's bike)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ownTokenA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

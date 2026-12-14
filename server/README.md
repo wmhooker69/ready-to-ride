@@ -57,13 +57,15 @@ It uses whatever database the server is connected to: each run leaves two `smoke
 
 ## Postman collection
 
-`postman/RideReady.postman_collection.json` calls every route with a test on each request (168 requests): CRUD on bikes, service records, maintenance tasks, documents, events and the course `/tasks`; clean `400 { message }` on bad input; rider B getting `404` on rider A's data; admin-only and job-secret routes; a folder that checks the data is still there after a server restart; and `15 No Authorization header`, which calls all 45 login-only routes with no Authorization header at all (a read and a valid write on bikes first) and expects `401 { message }` with no data from each. Folder 15 creates nothing, so it is safe against any server, including production:
+`postman/RideReady.postman_collection.json` calls every route with a test on each request (183 requests): CRUD on bikes, service records, maintenance tasks, documents, events and the course `/tasks`; clean `400 { message }` on bad input; rider B getting `404` on rider A's data; admin-only and job-secret routes; a folder that checks the data is still there after a server restart; and `15 No Authorization header`, which calls all 45 login-only routes with no Authorization header at all (a read and a valid write on bikes first) and expects `401 { message }` with no data from each. Folder 15 creates nothing, so it is safe against any server, including production:
 
 ```
 npx newman run postman/RideReady.postman_collection.json --folder "15 No Authorization header: 401 on every protected route" --env-var baseUrl=https://ready-to-ride.onrender.com
 ```
 
 To confirm the write was refused in the database too, look for bikes with nickname `noauth-<run>` (the run id newman used): there should be none.
+
+`16 Rider B vs rider A's record` is a self-contained ownership check: rider A logs in, creates a bike and grabs its ID; rider B logs in (valid token) and GETs, PUTs and DELETEs that ID. Each must be `404 { message: "Bike not found" }`, the same reply as for an ID that doesn't exist, so B can't even tell the bike is there. A then reads it back unchanged, and both riders are deleted. It cleans up after itself, so it is also safe against production (2 signups and 2 logins, within the 5-a-minute limit).
 
 In Postman: Import the file, set the collection variable `baseUrl` (default `http://localhost:4000`), then run folders 1-11 in order. Folder 12 needs an `adminToken` variable (an account with role `admin`), and the dry-run job needs `jobSecret`. Restart the server, then run `13 After restart` and `14 Cleanup` (deletes the two `pm-...@example.com` riders). Use a local or test database: it creates real records. Signup and login allow 5 tries a minute, so run it against a server started with `NODE_ENV=test` or wait between runs.
 
