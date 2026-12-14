@@ -12,14 +12,28 @@ router.get('/', (req, res) => {
 });
 
 // Changing the greeting changes it for everyone, so it needs a login token.
-router.put('/', requireAuth, (req, res) => {
-  const newMessage = req.body?.message;
+// Everyone sees the greeting, so it is short: only { message }, at most
+// MESSAGE_MAX characters after trimming.
+export const MESSAGE_MAX = 200;
 
+router.put('/', requireAuth, (req, res) => {
+  const body = req.body;
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ message: 'Send a JSON object, for example { "message": "hello" }' });
+  }
+  const unknown = Object.keys(body).filter((key) => key !== 'message');
+  if (unknown.length > 0) {
+    return res.status(400).json({ message: `Only "message" can be sent (not ${unknown.join(', ')}).` });
+  }
+  const newMessage = body.message;
   if (typeof newMessage !== 'string' || newMessage.trim() === '') {
     return res.status(400).json({ message: 'Message is required and must be text that is not blank' });
   }
+  if (newMessage.trim().length > MESSAGE_MAX) {
+    return res.status(400).json({ message: `Message must be ${MESSAGE_MAX} characters or fewer` });
+  }
 
-  message = newMessage;
+  message = newMessage.trim();
   res.json({ message });
 });
 

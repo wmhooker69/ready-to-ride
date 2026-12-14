@@ -61,6 +61,8 @@ function bikeRules({ partial }) {
 
       field('type', true)
         .exists({ values: 'null' }).withMessage('Type is required').bail()
+        // isString first: isIn alone lets ["trike"] (a list) through.
+        .isString().withMessage(`Type must be one of ${BIKE_TYPES.join(', ')} (lowercase)`).bail()
         .isIn(BIKE_TYPES).withMessage(`Type must be one of ${BIKE_TYPES.join(', ')} (lowercase)`),
 
       requiredText('make', 'Make'),

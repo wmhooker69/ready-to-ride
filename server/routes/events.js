@@ -84,7 +84,9 @@ router.post(
   requireAuth,
   checkExact([
     text('title', 'Event name', 100),
-    body('kind').isIn(EVENT_KINDS).withMessage('Choose what kind of event it is'),
+    // isString first: isIn alone lets ["bike-night"] (a list) through.
+    body('kind').isString().withMessage('Choose what kind of event it is').bail()
+      .isIn(EVENT_KINDS).withMessage('Choose what kind of event it is'),
     body('date').isString().withMessage('Date must look like 2027-05-14').bail()
       .matches(DAY_PATTERN).withMessage('Date must look like 2027-05-14').bail()
       .custom((value) => parseDay(value) !== null).withMessage('That date does not exist').bail()

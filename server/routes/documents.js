@@ -35,6 +35,8 @@ function documentRules({ partial }) {
   return checkExact(
     [
       required('kind', 'Kind')
+        // isString first: isIn alone lets ["insurance"] (a list) through.
+        .isString().withMessage(`Kind must be one of ${DOCUMENT_KINDS.join(', ')}`).bail()
         .isIn(DOCUMENT_KINDS).withMessage(`Kind must be one of ${DOCUMENT_KINDS.join(', ')}`),
       required('title', 'Title')
         .isString().withMessage('Title must be text').bail()
