@@ -109,10 +109,6 @@ ROUTES = [
          fields={'title': 'name', 'description': 'name', 'done': 'bool', 'priority': ['low', 'medium', 'high']}, required=['title']),
     dict(label='Edit /tasks task', method='PUT', path='/tasks/{{fuzzCourseTaskId}}', token='fuzzToken', id_param='fuzzCourseTaskId',
          valid={'done': True}, fields={'title': 'name', 'description': 'name', 'done': 'bool', 'priority': ['low', 'medium', 'high']}, required=[]),
-    dict(label='Add item', method='POST', path='/api/items', token='fuzzToken',
-         valid={'name': 'Lamp'}, fields={'name': 'name'}, required=['name']),
-    dict(label='Change greeting', method='PUT', path='/api/hello', token='fuzzToken',
-         valid={'message': 'hello'}, fields={'message': 'name'}, required=['message']),
 ]
 
 BAD_IDS = ["' OR 1=1 --", '{"$gt":""}', '../../etc/passwd', 'not-an-id', '<script>', '0' * 500]
@@ -261,7 +257,6 @@ EMAIL = 'pm-fuzz-{{run}}@example.com'
 setup = [
     plain('Setup: sign up the fuzz rider', 'POST', '/api/auth/signup', None, body({'displayName': 'Fuzz', 'email': EMAIL, 'password': '{{password}}'}),
           save('fuzzToken', 'pm.response.json().token')),
-    plain('Setup: remember the greeting', 'GET', '/api/hello', None, None, save('fuzzGreeting', 'pm.response.json().message')),
     plain('Setup: a bike', 'POST', '/api/bikes', 'fuzzToken', body(ROUTES[6]['valid']), save('fuzzBikeId')),
     plain('Setup: a maintenance task', 'POST', '/api/bikes/{{fuzzBikeId}}/tasks', 'fuzzToken', body(ROUTES[9]['valid']), save('fuzzTaskId')),
     plain('Setup: a document', 'POST', '/api/documents', 'fuzzToken', body(ROUTES[11]['valid']), save('fuzzDocId')),
@@ -281,8 +276,6 @@ after = [
     plain('After: an operator login gets no token', 'POST', '/api/auth/login', None, body({'email': {'$gt': ''}, 'password': {'$gt': ''}}), [
         "pm.test('4xx', () => pm.expect(pm.response.code).to.be.within(400, 499));",
         "pm.test('no token', () => pm.expect(pm.response.text()).to.not.include('token'));"]),
-    plain('After: put the greeting back', 'PUT', '/api/hello', 'fuzzToken', '{"message": "{{fuzzGreeting}}"}',
-          ["pm.test('restored', () => pm.expect(pm.response.json().message).to.eql(pm.collectionVariables.get('fuzzGreeting')));"]),
     plain('Cleanup: delete the fuzz rider and everything it made', 'DELETE', '/users/me', 'fuzzToken', '{"password": "{{password}}"}',
           ["pm.test('status 200', () => pm.response.to.have.status(200));"]),
 ]

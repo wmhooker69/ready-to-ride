@@ -99,7 +99,7 @@ describe('requests', () => {
     const { api } = await loadApi();
     const form = new FormData();
 
-    await api('/api/items/1/image', { method: 'POST', body: form });
+    await api('/api/bikes/1/services/2/photo', { method: 'PUT', body: form });
 
     const [, init] = fetchMock.mock.calls[0];
     expect(init.body).toBe(form);
