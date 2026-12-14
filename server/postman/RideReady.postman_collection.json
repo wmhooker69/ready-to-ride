@@ -5350,6 +5350,398 @@
           ]
         }
       ]
+    },
+    {
+      "name": "17 Tampered token",
+      "description": "Logs in for real, copies the token, then changes exactly one character in it (in the header, the payload with the user id, the middle of the signature, and the very last character) and sends it. Each must be 401 { message: 'Your login token is not valid. Please log in again.' }, including a POST that tries to create a bike; the real token then shows nothing was created. The real token works before and after (control). Deletes its account at the end; safe against production.",
+      "item": [
+        {
+          "name": "Sign up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/signup",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"Tamper Test\",\n  \"email\": \"pm-tamper-{{run}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in and copy the real token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pm-tamper-{{run}}@example.com\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().token;",
+                  "pm.test('token is a JWT: header.payload.signature', () => pm.expect(t.split('.')).to.have.length(3));",
+                  "pm.collectionVariables.set('realToken', t);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Real token works (control)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{realToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One character changed in the header",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{badToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Copy the real token and change exactly one character.",
+                  "const parts = pm.collectionVariables.get('realToken').split('.');",
+                  "const p = parts[0];",
+                  "const i = Math.floor(p.length / 2);",
+                  "const was = p[i], now = was === 'A' ? 'B' : 'A';",
+                  "parts[0] = p.slice(0, i) + now + p.slice(i + 1);",
+                  "const bad = parts.join('.');",
+                  "pm.collectionVariables.set('badToken', bad);",
+                  "console.log('header part, character ' + (i + 1) + ' of ' + p.length + \": '\" + was + \"' -> '\" + now + \"'\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('exactly one character differs from the real token', () => { const a = pm.collectionVariables.get('realToken'), b = pm.collectionVariables.get('badToken'); pm.expect(b.length).to.eql(a.length); pm.expect([...a].filter((c, i) => c !== b[i]).length).to.eql(1); });",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('only { message: \"Your login token is not valid. Please log in again.\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Your login token is not valid. Please log in again.' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One character changed in the payload (holds the user id)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{badToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Copy the real token and change exactly one character.",
+                  "const parts = pm.collectionVariables.get('realToken').split('.');",
+                  "const p = parts[1];",
+                  "const i = Math.floor(p.length / 2);",
+                  "const was = p[i], now = was === 'A' ? 'B' : 'A';",
+                  "parts[1] = p.slice(0, i) + now + p.slice(i + 1);",
+                  "const bad = parts.join('.');",
+                  "pm.collectionVariables.set('badToken', bad);",
+                  "console.log('payload part, character ' + (i + 1) + ' of ' + p.length + \": '\" + was + \"' -> '\" + now + \"'\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('exactly one character differs from the real token', () => { const a = pm.collectionVariables.get('realToken'), b = pm.collectionVariables.get('badToken'); pm.expect(b.length).to.eql(a.length); pm.expect([...a].filter((c, i) => c !== b[i]).length).to.eql(1); });",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('only { message: \"Your login token is not valid. Please log in again.\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Your login token is not valid. Please log in again.' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One character changed in the middle of the signature",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{badToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Copy the real token and change exactly one character.",
+                  "const parts = pm.collectionVariables.get('realToken').split('.');",
+                  "const p = parts[2];",
+                  "const i = Math.floor(p.length / 2);",
+                  "const was = p[i], now = was === 'A' ? 'B' : 'A';",
+                  "parts[2] = p.slice(0, i) + now + p.slice(i + 1);",
+                  "const bad = parts.join('.');",
+                  "pm.collectionVariables.set('badToken', bad);",
+                  "console.log('signature part, character ' + (i + 1) + ' of ' + p.length + \": '\" + was + \"' -> '\" + now + \"'\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('exactly one character differs from the real token', () => { const a = pm.collectionVariables.get('realToken'), b = pm.collectionVariables.get('badToken'); pm.expect(b.length).to.eql(a.length); pm.expect([...a].filter((c, i) => c !== b[i]).length).to.eql(1); });",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('only { message: \"Your login token is not valid. Please log in again.\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Your login token is not valid. Please log in again.' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Last character of the token changed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{badToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Copy the real token and change exactly one character.",
+                  "const parts = pm.collectionVariables.get('realToken').split('.');",
+                  "const p = parts[2];",
+                  "const i = p.length - 1;",
+                  "const was = p[i], now = was === 'A' ? 'B' : 'A';",
+                  "parts[2] = p.slice(0, i) + now + p.slice(i + 1);",
+                  "const bad = parts.join('.');",
+                  "pm.collectionVariables.set('badToken', bad);",
+                  "console.log('signature part, character ' + (i + 1) + ' of ' + p.length + \": '\" + was + \"' -> '\" + now + \"'\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('exactly one character differs from the real token', () => { const a = pm.collectionVariables.get('realToken'), b = pm.collectionVariables.get('badToken'); pm.expect(b.length).to.eql(a.length); pm.expect([...a].filter((c, i) => c !== b[i]).length).to.eql(1); });",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('only { message: \"Your login token is not valid. Please log in again.\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Your login token is not valid. Please log in again.' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Write with a tampered token (POST a bike)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{badToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"motorcycle\",\n  \"make\": \"Honda\",\n  \"model\": \"Rebel 500\",\n  \"year\": 2023,\n  \"nickname\": \"tampered-{{run}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Copy the real token and change exactly one character.",
+                  "const parts = pm.collectionVariables.get('realToken').split('.');",
+                  "const p = parts[2];",
+                  "const i = Math.floor(p.length / 2);",
+                  "const was = p[i], now = was === 'A' ? 'B' : 'A';",
+                  "parts[2] = p.slice(0, i) + now + p.slice(i + 1);",
+                  "const bad = parts.join('.');",
+                  "pm.collectionVariables.set('badToken', bad);",
+                  "console.log('signature part, character ' + (i + 1) + ' of ' + p.length + \": '\" + was + \"' -> '\" + now + \"'\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('exactly one character differs from the real token', () => { const a = pm.collectionVariables.get('realToken'), b = pm.collectionVariables.get('badToken'); pm.expect(b.length).to.eql(a.length); pm.expect([...a].filter((c, i) => c !== b[i]).length).to.eql(1); });",
+                  "pm.test('status 401', () => pm.response.to.have.status(401));",
+                  "pm.test('only { message: \"Your login token is not valid. Please log in again.\" }', () => pm.expect(pm.response.json()).to.eql({ message: 'Your login token is not valid. Please log in again.' }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Real token: nothing was created",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{realToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/bikes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200, still no bikes', () => { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cleanup: delete the account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{realToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
