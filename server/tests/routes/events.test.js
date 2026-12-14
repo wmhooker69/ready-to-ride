@@ -66,7 +66,9 @@ test('checks: required fields, real future date, https link, state, no extra fie
   expect(await msg(good({ state: 'XX' }))).toBe('Choose a state');
   expect(await msg(good({ link: 'javascript:alert(1)' }))).toBe('Link must be a web address starting with https://');
   expect(await msg(good({ owner: bob.id }))).toBe('Send only title, kind, date, time, venue, city, state and link.');
-  await request(app).post('/api/events').set(ann.auth).send(good({ time: '', link: '' })).expect(201);
+  expect(await msg(good({ time: '' }))).toBe('Choose a start time');
+  expect(await msg(good({ time: undefined }))).toBe('Choose a start time');
+  await request(app).post('/api/events').set(ann.auth).send(good({ link: '' })).expect(201);
 });
 
 test('posting needs a login; reading does not', async () => {

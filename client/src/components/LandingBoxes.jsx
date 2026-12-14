@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth.js';
 import { api } from '../api.js';
@@ -20,6 +20,9 @@ const todayIso = () => {
 // so; past TIMEOUT_MS it gives up and offers Try again.
 export const SLOW_MS = 5000;
 export const TIMEOUT_MS = 75000;
+// Events leave the list when they start, so it reloads itself quietly this
+// often, and as soon as the rider comes back to the tab or app.
+export const REFRESH_MS = 60000;
 export const WAKING_MESSAGE = 'Waking up the server. The first visit in a while can take up to a minute.';
 
 const KIND_LABELS = { 'bike-night': 'Bike night', 'group-ride': 'Group ride', anniversary: 'Anniversary party', other: 'Event' };
@@ -72,16 +75,38 @@ export function LocalEvents({ state, onStateChange }) {
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
   const [slow, setSlow] = useState(false); // still waiting after SLOW_MS
+  const [refresh, setRefresh] = useState(0);
+  const quiet = useRef(false); // this load is a background refresh
+
+  // Every REFRESH_MS while the page is on screen, and on coming back to it.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== 'visible') return;
+      quiet.current = true;
+      setRefresh((n) => n + 1);
+    };
+    const timer = setInterval(again, REFRESH_MS);
+    document.addEventListener('visibilitychange', again);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', again); };
+  }, []);
 
   useEffect(() => {
+    // A background refresh shows no "Loading" or "Waking up", and if it
+    // fails the list on screen stays; the next one tries again.
+    const background = quiet.current;
+    quiet.current = false;
     const controller = new AbortController();
-    const slowTimer = setTimeout(() => setSlow(true), SLOW_MS);
+    const slowTimer = background ? null : setTimeout(() => setSlow(true), SLOW_MS);
     const done = () => { clearTimeout(slowTimer); setSlow(false); };
     api(`/api/events${state ? `?state=${state}` : ''}`, { auth: false, signal: controller.signal, timeout: TIMEOUT_MS })
       .then((events) => { done(); setResult({ status: 'success', events: Array.isArray(events) ? events : [] }); })
-      .catch((err) => { if (err.name !== 'AbortError') { done(); setResult({ status: 'error', events: [], message: err.message }); } });
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        done();
+        if (!background) setResult({ status: 'error', events: [], message: err.message });
+      });
     return () => { clearTimeout(slowTimer); controller.abort(); };
-  }, [state, attempt]);
+  }, [state, attempt, refresh]);
 
   const shown = open ? result.events : result.events.slice(0, SHOW);
   const where = state ? US_STATES[state] : 'all states';

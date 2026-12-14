@@ -100,7 +100,7 @@ export default function AddEvent() {
           <Field label="Date" error={errors.date}>
             <input name="date" type="date" min={todayLocal()} value={values.date} onChange={update} disabled={saving} />
           </Field>
-          <Field label="Start time (optional)" error={errors.time} hint={EVENT_ENDS_HINT}>
+          <Field label="Start time" error={errors.time} hint={EVENT_ENDS_HINT}>
             <input name="time" type="time" value={values.time} onChange={update} disabled={saving} />
           </Field>
         </div>

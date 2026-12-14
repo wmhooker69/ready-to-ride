@@ -90,7 +90,9 @@ router.post(
       .custom((value) => parseDay(value) !== null).withMessage('That date does not exist').bail()
       .custom((value) => parseDay(value) >= fromDay()).withMessage('The date has already passed').bail()
       .custom((value) => parseDay(value) <= new Date(Date.now() + MAX_DAYS_AHEAD * DAY)).withMessage('The date must be within the next two years'),
-    body('time').optional({ values: 'falsy' }).isString().bail()
+    // Required, so every event leaves the list exactly when it starts.
+    body('time').exists({ values: 'falsy' }).withMessage('Choose a start time').bail()
+      .isString().withMessage('Time must look like 18:30').bail()
       .matches(/^([01]\d|2[0-3]):[0-5]\d$/).withMessage('Time must look like 18:30'),
     text('venue', 'Place', 120),
     text('city', 'City', 80),
@@ -106,7 +108,7 @@ router.post(
     const values = matchedData(req);
     // Today, but the start time has already gone by where the event is.
     if (eventEndsAt({ date: parseDay(values.date), time: values.time, state: values.state }) <= new Date()) {
-      throw new HttpError(400, values.time ? 'That time has already passed' : 'The date has already passed');
+      throw new HttpError(400, 'That time has already passed');
     }
     const upcoming = await Event.countDocuments({ owner: req.userId, ...notOver() });
     if (upcoming >= MAX_UPCOMING_PER_RIDER) {
@@ -115,7 +117,7 @@ router.post(
     const event = await Event.create({
       ...values,
       date: parseDay(values.date),
-      time: values.time ?? '',
+      time: values.time,
       link: values.link ?? '',
       owner: req.userId,
     });

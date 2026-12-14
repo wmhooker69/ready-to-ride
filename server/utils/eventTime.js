@@ -46,8 +46,9 @@ export function localTimeToUtc(day, hhmm, timeZone) {
   return new Date(wall - offsetAt(first, timeZone));
 }
 
-// The moment an event leaves the list: its start time, or with no time, the
-// end of that day (midnight local), both in its state's time zone.
+// The moment an event leaves the list: its start time, in its state's time
+// zone. New events must have one; older ones posted without a time last
+// until the end of their day (midnight local).
 // `date` is the day at midnight UTC, as the Event model stores it.
 export function eventEndsAt({ date, time, state }) {
   const timeZone = STATE_TIME_ZONES[state] ?? 'America/New_York';
