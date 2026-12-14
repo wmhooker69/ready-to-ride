@@ -24,11 +24,32 @@ The server loads `.env` with [dotenv](https://www.npmjs.com/package/dotenv) when
 
 ### CORS
 
-Browsers may call this API only from one origin, set by `CLIENT_URL` (default `https://rem-app-five.vercel.app`). To use it from a frontend running locally, add to `.env`:
+Browsers may call this API only from the web client's own address, set by `CLIENT_URL` (default `http://localhost:5173`, the Vite dev client). Several are allowed, comma-separated; the first is also where links in emails point. Trailing slashes are ignored, and `*` is refused: the API never allows every website.
 
 ```
-CLIENT_URL=http://localhost:3000
+CLIENT_URL=https://ready-to-ride-six.vercel.app,http://localhost:5173
 ```
+
+## Deploy on Render
+
+A Render **Web Service** with root directory `server`, build command `npm install`, start command `npm start` (`node server.js`). Render sets `PORT` itself; locally the server falls back to 4000. In MongoDB Atlas, allow Render under Network Access (`0.0.0.0/0`). After a deploy, `GET /health` should say `"database": "connected"`.
+
+Set these under the service's **Environment**:
+
+| Variable | Needed | What to put |
+|---|---|---|
+| `MONGODB_URI` | yes | The Atlas connection string (`mongodb+srv://…`). |
+| `JWT_SECRET` | yes | A long random string, e.g. `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`. Changing it logs everyone out. |
+| `CLIENT_URL` | yes | The deployed frontend, `https://ready-to-ride-six.vercel.app` (add `,http://localhost:5173` to also use the local client). |
+| `NODE_ENV` | recommended | `production`. **Never `test`**: that turns off the login, signup and reset rate limits (meant only for Jest) and the request log. |
+| `JOB_SECRET` | for the monthly job | A long random string; the same value as the GitHub Actions secret that calls `POST /api/jobs/monthly`. |
+| `PUBLIC_API_URL` | for emails | `https://ready-to-ride.onrender.com`, for unsubscribe links. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | for emails | Resend API key and sender, e.g. `RideReady <reminders@your-domain.com>`. Without them, reminder and password-reset emails are off. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` | for texts | Twilio Verify, for password reset by text. Without them, that route says it isn't set up. |
+| `OWM_KEY` | for weather | OpenWeatherMap API key for `/api/weather`. |
+| `PORT` | no | Render sets it. |
+
+Every one of these stays on the server: none is ever sent to the browser.
 
 ## Run
 

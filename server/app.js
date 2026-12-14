@@ -19,6 +19,7 @@ import emailRouter from './routes/email.js';
 import notificationsRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
 import { HttpError } from './utils/httpError.js';
+import { clientOrigins } from './config/clientOrigins.js';
 
 // Builds the Express app without connecting to a database or listening on a
 // port. server.js does those for real; tests import this file directly so
@@ -27,14 +28,14 @@ const app = express();
 
 // CORS goes first, so browser preflight (OPTIONS) requests are answered
 // before logging, body parsing, auth or the 404 handler can get to them.
-// Only the frontend's own origin may call this API from a browser: no
-// wildcard. Set CLIENT_URL in .env to change it; without it, the Vite dev
-// client (http://localhost:5173) is allowed.
-const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+// Only the frontend's own origin(s) may call this API from a browser: never a
+// wildcard. CLIENT_URL sets them (comma-separated; see config/clientOrigins.js);
+// without it, the Vite dev client (http://localhost:5173) is allowed.
+const CLIENT_ORIGINS = clientOrigins();
 // Don't announce what the server runs on (Express adds "X-Powered-By: Express").
 app.disable('x-powered-by');
 
-app.use(cors({ origin: CLIENT_URL }));
+app.use(cors({ origin: CLIENT_ORIGINS }));
 
 // Skip request logging during tests so Jest output stays readable.
 if (process.env.NODE_ENV !== 'test') {
@@ -51,7 +52,7 @@ app.get('/', (req, res) => {
     name: 'RideReady API',
     status: 'ok',
     message: 'This is the RideReady server. The app itself is at the website below.',
-    website: CLIENT_URL.split(',')[0].trim(),
+    website: CLIENT_ORIGINS[0],
     health: '/health',
     docs: 'https://github.com/wmhooker69/ready-to-ride/blob/main/server/README.md',
   });

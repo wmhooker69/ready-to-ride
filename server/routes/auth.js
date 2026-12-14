@@ -13,6 +13,7 @@ import { checkCode, isSmsConfigured, sendCode } from '../services/sms.js';
 import { normalizePhone, PHONE_MESSAGE } from '../utils/phone.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
+import { clientBase } from '../config/clientOrigins.js';
 
 // Account routes. Mounted at /api/auth in app.js:
 //   POST /api/auth/signup   POST /api/auth/login
@@ -208,7 +209,7 @@ router.post(
       user.resetTokenHash = hashToken(token);
       user.resetTokenExpires = new Date(Date.now() + RESET_LINK_MINUTES * 60 * 1000);
       await user.save();
-      const base = (process.env.CLIENT_URL || 'http://localhost:5173').split(',')[0].trim().replace(/\/+$/, '');
+      const base = clientBase();
       const message = buildResetEmail({
         displayName: user.displayName,
         link: `${base}/reset-password?token=${token}`,

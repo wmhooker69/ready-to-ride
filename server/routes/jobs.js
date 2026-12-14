@@ -4,6 +4,7 @@ import { HttpError } from '../utils/httpError.js';
 import { parseDay } from '../utils/dates.js';
 import { runMonthlySummaries } from '../services/monthlySummary.js';
 import { runSeasonal } from '../services/seasonal.js';
+import { clientBase as firstClientOrigin } from '../config/clientOrigins.js';
 
 // Scheduled jobs, run by a scheduler (e.g. a Render cron job), not by riders.
 // Mounted at /api/jobs in app.js:
@@ -70,7 +71,7 @@ function apiBase(req) {
 
 router.post('/monthly', requireJobSecret, async (req, res) => {
   const { dryRun, now } = readOptions(req.query);
-  const clientBase = process.env.CLIENT_URL || 'http://localhost:5173';
+  const clientBase = firstClientOrigin();
 
   const monthly = await runMonthlySummaries({ now, dryRun });
   const seasonal = await runSeasonal({ now, dryRun, apiBase: apiBase(req), clientBase });
