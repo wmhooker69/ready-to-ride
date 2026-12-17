@@ -8,7 +8,7 @@ RideReady is a maintenance and recall tracker for motorcycle, trike, Can-Am Spyd
 | API | [ready-to-ride.onrender.com](https://ready-to-ride.onrender.com) (health check: [/health](https://ready-to-ride.onrender.com/health)) |
 | Code | [github.com/wmhooker69/ready-to-ride](https://github.com/wmhooker69/ready-to-ride), folders client/ and server/ |
 | Stack | React + Vite, Express 5, Mongoose 9, MongoDB Atlas, JSON Web Tokens, bcrypt, express-validator |
-| Tests | About 380 automated tests (Jest, Supertest, an in-memory MongoDB; Vitest on the client) plus a Postman collection run against the live API |
+| Tests | 615 automated tests (509 on the server with Jest, Supertest and an in-memory MongoDB; 106 on the client with Vitest) plus a Postman collection of 1,262 requests run against the live API |
 
 The starting draft was the Day 1 design and the backend design cards of December 11 (step 30). Each section below says what changed since then and why.
 

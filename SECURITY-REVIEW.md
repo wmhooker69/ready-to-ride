@@ -13,11 +13,11 @@
 5. Tokens have an expiration set — a stolen token that never expires is a permanent key to that account
    - Yes, every login token expires 7 days after it's issued, and the server rejects expired tokens.
 6. Every POST and PUT route validates its input on the server before touching the database
-   - Every write route validates on the server before the database. The bike, service, task, document, event, auth and account routes use express-validator with checkExact, which accepts only known fields, each with a type and length rule. The older course routes (tasks, items, hello) use hand-written checks with the same rules. The owner always comes from the login token."
+   - Every write route validates on the server before the database. The bike, service, task, document, event, auth and account routes use express-validator with checkExact, which accepts only known fields, each with a type and length rule. The one older course route still in use, /tasks, uses hand-written checks with the same rules; the other course routes (items and hello) were removed in step 50. The owner always comes from the login token.
 7. Auth middleware sits on every protected route — check each one, because one unprotected route undoes all the others
    - Every route that touches a rider's data requires a login.
 8. Users can only access their own data — queries are scoped to the logged-in user, not just gated by login
-   - Almost every query filters by the logged-in user. Only data someone can see that is not theirs are local events, Ride challenges (public view)
+   - Every query for a rider's data filters by the logged-in user, and another rider's record answers 404. The only riders' data anyone can see is the public Local Events list, which shows each event but never who posted it. The Ride challenges and the vehicle catalogue are also public, but they're reference data in the code, not anyone's records.
 9. CORS is locked to a specific origin in production — no wildcard that lets any site on the internet call your API
    - CORS only controls browsers. Tools like Postman or curl ignore it, which is why your Postman tests work. That's expected. Against those, your other protections apply: the login token, the owner filter on every query, and input validation.
 10. Error messages don’t leak stack traces or internals — users get a clean message, not a map of your codebase
@@ -43,7 +43,7 @@ The 3 critical issues were all one problem: an old MongoDB driver (mongodb@7.5.0
 
 The live app was never exposed: npm audit --omit=dev showed 0, because Mongoose uses the newer mongodb@7.9.1.
 
-**How it was fixed:** mongodb-memory-server was upgraded to version 12, which bundles a patched driver:
+**How it was fixed:** mongodb-memory-server was upgraded to version 12, which uses the patched driver, mongodb@7.9.1: the same copy Mongoose uses, so the old 7.5.0 is gone. After the upgrade, npm audit shows 0 critical findings and all tests still pass. The 18 moderate findings left are inside Jest (glob and minimatch). npm's only fix for those would move Jest to an older version, and they run only on a developer's computer, never on the server.
 
 **Attack log:**
 
