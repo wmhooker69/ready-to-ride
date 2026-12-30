@@ -898,3 +898,16 @@ a.box-action {
 @media print {
   .history-table .photo-thumb.small img { max-width: 90px; max-height: 90px; }
 }
+
+/* ---- Ask page ---- */
+.ask-reply { margin-top: 16px; }
+.ask-answer {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--blue);
+  border-radius: 10px;
+}
+.ask-answer p { margin: 0; overflow-wrap: anywhere; }
+.ask-text { font-size: 1.05rem; white-space: pre-line; }
+.ask-answer .ask-text { margin: 8px 0; }
+.ask-source { font-size: 0.85rem; }

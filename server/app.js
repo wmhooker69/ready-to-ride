@@ -18,6 +18,7 @@ import jobsRouter from './routes/jobs.js';
 import emailRouter from './routes/email.js';
 import notificationsRouter from './routes/notifications.js';
 import eventsRouter from './routes/events.js';
+import askRouter from './routes/ask.js';
 import { HttpError } from './utils/httpError.js';
 import { clientOrigins } from './config/clientOrigins.js';
 
@@ -105,6 +106,9 @@ app.use('/api/notifications', notificationsRouter);
 
 // Local events riders post for each other (see routes/events.js).
 app.use('/api/events', eventsRouter);
+
+// Questions answered from RideReady's own documents (see routes/ask.js).
+app.use('/api/ask', askRouter);
 
 
 // 404 catch-all: runs only if no route above matched. Must come after all

@@ -17,6 +17,7 @@ export default function AppNav() {
       <NavLink to="/maintenance">Maintenance</NavLink>
       <NavLink to="/documents">Documents</NavLink>
       <NavLink to="/parts">Parts &amp; specs</NavLink>
+      <NavLink to="/ask">Ask</NavLink>
       <NotificationBell />
       <ThemeToggle />
       <button type="button" className="quiet" onClick={logout}>Log out</button>

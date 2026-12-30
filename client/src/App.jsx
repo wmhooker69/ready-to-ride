@@ -10,6 +10,7 @@ import ResetPassword from './pages/ResetPassword.jsx';
 import Maintenance from './pages/Maintenance.jsx';
 import PartsSpecs from './pages/PartsSpecs.jsx';
 import Documents from './pages/Documents.jsx';
+import Ask from './pages/Ask.jsx';
 import BikeList from './pages/BikeList.jsx';
 import NewBike from './pages/NewBike.jsx';
 import EditBike from './pages/EditBike.jsx';
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/documents" element={<Documents />} />
             <Route path="/documents/:id" element={<Documents />} />
             <Route path="/parts" element={<PartsSpecs />} />
+            <Route path="/ask" element={<Ask />} />
             <Route path="/events/new" element={<AddEvent />} />
             {/* The old Items page became Parts & specs. */}
             <Route path="/items" element={<Navigate to="/parts" replace />} />
