@@ -4,7 +4,7 @@ import Bike from '../models/Bike.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { HttpError } from '../utils/httpError.js';
-import { recallNames } from '../data/vehicles.js';
+import { recallLookups } from '../data/vehicles.js';
 
 // Recall routes. Mounted at /api/recalls in app.js:
 //   GET /api/recalls/:bikeId
@@ -15,7 +15,7 @@ import { recallNames } from '../data/vehicles.js';
 // someone else's bike gets the same 404 as one that doesn't exist.
 //
 // Reply: { vehicle: { make, model, year }, count,
-//          results: [{ campaignNumber, component, summary, consequence, remedy, reportDate }] }
+//          results: [{ campaignNumber, component, summary, consequence, remedy, reportDate, doNotRide }] }
 const router = express.Router();
 router.use(requireAuth);
 
@@ -60,7 +60,17 @@ function toRecall(record) {
     consequence: clean(record.Consequence),
     remedy: clean(record.Remedy),
     reportDate: isoDate(record.ReportReceivedDate),
+    doNotRide: record.parkIt === true, // NHTSA: don't use it until it's repaired
   };
+}
+
+// The same recall can come back under two names; keep the first. "Do not ride"
+// recalls go first, then the newest.
+function onePerCampaign(recalls) {
+  const seen = new Set();
+  return recalls
+    .filter(({ campaignNumber: id }) => !id || (!seen.has(id) && seen.add(id)))
+    .sort((a, b) => b.doNotRide - a.doNotRide || (b.reportDate ?? '').localeCompare(a.reportDate ?? ''));
 }
 
 // Asks NHTSA. Returns the list of recalls, or throws an HttpError with a
@@ -118,9 +128,13 @@ router.get(
       return res.json({ vehicle, ...cached.reply });
     }
 
-    // NHTSA lists some models under other names (Harley-Davidson uses codes
-    // such as FLHXS), so catalogue vehicles are asked for by NHTSA's name.
-    const results = await fetchRecalls({ ...recallNames(bike.make, bike.model), year: bike.year });
+    // NHTSA lists many models under other names (Harley-Davidson uses codes
+    // such as FLHXS), so every name it might use is asked for. If one of the
+    // lookups fails, the whole check does: a short list would look complete.
+    const lists = await Promise.all(
+      recallLookups(bike.make, bike.model).map((names) => fetchRecalls({ ...names, year: bike.year })),
+    );
+    const results = onePerCampaign(lists.flat());
     const reply = { count: results.length, results };
     remember(key, reply);
     return res.json({ vehicle, ...reply });

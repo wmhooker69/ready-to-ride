@@ -1,7 +1,7 @@
 import { ApiError } from './api.js';
 
 // Turns the reply from GET /api/recalls/:bikeId into
-//   { count, recalls: [{ key, component, summary, remedy }] }
+//   { count, recalls: [{ key, component, summary, remedy, doNotRide }] }
 //
 // The server (server/routes/recalls.js) replies
 //   { vehicle, count, results: [{ campaignNumber, component, summary, consequence, remedy, reportDate }] }.
@@ -44,6 +44,7 @@ export function normalizeRecalls(data) {
     component: text(record, 'component', 'Component') ?? 'Component not listed',
     summary: text(record, 'summary', 'Summary') ?? NOT_GIVEN,
     remedy: text(record, 'remedy', 'Remedy') ?? NOT_GIVEN,
+    doNotRide: record?.doNotRide === true || record?.parkIt === true,
   }));
 
   return { count: recalls.length, recalls };

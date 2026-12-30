@@ -254,7 +254,8 @@ Anyone else gets 403 "Only admins can do that." The admin check reads the role f
                 "consequence": "...", "remedy": "...", "reportDate": "2018-11-15" }] }
 ```
 
-- NHTSA matches the model name exactly ("Slingshot R" finds recalls; "Slingshot" alone may not). For vehicles from the drop-down list the route sends NHTSA's own name (Harley-Davidson models go by code, e.g. Street Glide Special is `FLHXS`); anything else is sent as typed.
+- NHTSA matches the model name exactly ("Slingshot R" finds recalls; "Slingshot" alone may not). The route asks for every name NHTSA may use (`recallLookups` in `data/vehicles.js`): its own name or factory code when we know it (Street Glide Special is `FLHXS`, Gold Wing is `GL1800`), and the name as typed. The answers are put together, one per campaign.
+- `doNotRide` is true when NHTSA says not to use the vehicle until it is repaired. Those come first.
 - No recalls is `count: 0`. (NHTSA itself says "none" with HTTP 400; the route treats that as a normal answer.)
 - Answers are reused for 12 hours per make, model and year, in memory.
 - If NHTSA fails: 502 "The recall service (NHTSA) is unavailable right now…"; no answer within 8 seconds: 504.

@@ -108,6 +108,50 @@ export function recallNames(make, model) {
   };
 }
 
+// Other names NHTSA files a model under. Its search needs its own spelling,
+// often a factory code: "Road Glide Special" finds nothing, "FLTRXS" finds the
+// recalls. Matched on the model as the rider typed it, ignoring capitals,
+// spaces and dashes. The Harley codes are the ones NHTSA gives in its own text
+// for recall 18V734000. A name that finds nothing does no harm: every name is
+// asked for, and the answers are put together (see routes/recalls.js).
+const OTHER_NAMES = [
+  { make: 'harleydavidson', exact: 'roadglide', names: ['FLTRX'] },
+  { make: 'harleydavidson', exact: 'roadglidespecial', names: ['FLTRXS'] },
+  { make: 'harleydavidson', exact: 'roadglideultra', names: ['FLTRU'] },
+  { make: 'harleydavidson', exact: 'streetglide', names: ['FLHX'] },
+  { make: 'harleydavidson', exact: 'roadking', names: ['FLHR'] },
+  { make: 'harleydavidson', exact: 'roadkingspecial', names: ['FLHRXS'] },
+  { make: 'harleydavidson', exact: 'electraglideultraclassic', names: ['FLHTCU'] },
+  { make: 'harleydavidson', exact: 'ultralimited', names: ['FLHTK'] },
+  { make: 'harleydavidson', exact: 'ultralimitedlow', names: ['FLHTKL'] },
+  { make: 'harleydavidson', exact: 'cvolimited', names: ['FLHTKSE'] },
+  { make: 'harleydavidson', exact: 'cvostreetglide', names: ['FLHXSE'] },
+  { make: 'harleydavidson', exact: 'cvoroadglide', names: ['FLTRXSE'] },
+  { make: 'honda', starts: 'goldwing', names: ['GL1800'] },
+  { make: 'honda', starts: 'gl1800', names: ['GL1800'] },
+  { make: 'honda', starts: 'rebel500', names: ['CMX500'] },
+  { make: 'honda', starts: 'rebel1100', names: ['CMX1100'] },
+  { make: 'honda', starts: 'africatwin', names: ['CRF1100L', 'CRF1000L'] },
+  { make: 'kawasaki', contains: 'zx6r', names: ['NINJA ZX-6R'] },
+];
+
+const compact = (text) => String(text ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Every { make, model } to ask NHTSA for, best first, without repeats: its own
+// name for the vehicle, then the name the rider sees.
+export function recallLookups(make, model) {
+  const best = recallNames(make, model);
+  const [maker, typed] = [compact(make), compact(model)];
+  const others = OTHER_NAMES
+    .filter((o) => o.make === maker
+      && (o.exact === typed || (o.starts && typed.startsWith(o.starts)) || (o.contains && typed.includes(o.contains))))
+    .flatMap((o) => o.names);
+  const seen = new Set();
+  return [...others, best.model, model]
+    .filter((name) => !seen.has(key(name)) && seen.add(key(name)))
+    .map((name) => ({ make: best.make, model: name }));
+}
+
 // The drop-down lists: makes in order, each with its models and their type.
 export function catalogue() {
   return VEHICLES.map(({ make, models }) => ({

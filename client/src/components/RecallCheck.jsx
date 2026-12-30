@@ -9,8 +9,9 @@ const BIKE_GONE = "We couldn't find this bike any more. It may have been deleted
  * the same states as the rest of the app:
  *   loading  "Checking recalls…"
  *   error    a friendly sentence and "Try again"
- *   empty    "No recalls found for this model"
- *   results  one card per recall: component, summary and remedy
+ *   empty    no recalls found, and how to be sure (check the VIN)
+ *   results  one card per recall: component, summary and remedy, with a
+ *            warning on any that say not to ride
  */
 export default function RecallCheck({ bikeId, bikeTitle }) {
   // One of: idle | loading | error (message) | done (recalls)
@@ -60,7 +61,10 @@ export default function RecallCheck({ bikeId, bikeTitle }) {
         )}
 
         {state.status === 'done' && state.count === 0 && (
-          <p className="recall-empty">No recalls found for this model</p>
+          <div className="recall-empty">
+            <p>No recalls found under this model name.</p>
+            <p>NHTSA may list it under another name, so this isn&apos;t an all-clear.</p>
+          </div>
         )}
 
         {state.status === 'done' && state.count > 0 && (
@@ -71,6 +75,9 @@ export default function RecallCheck({ bikeId, bikeTitle }) {
             <ul className="recall-list">
               {state.recalls.map((recall) => (
                 <li key={recall.key} className="recall-card">
+                  {recall.doNotRide && (
+                    <p className="error"><strong>Do not ride until this is repaired.</strong></p>
+                  )}
                   <h3>{recall.component}</h3>
                   {recall.campaignNumber && <p className="muted mono">Campaign {recall.campaignNumber}</p>}
                   <h4>Summary</h4>
@@ -80,7 +87,14 @@ export default function RecallCheck({ bikeId, bikeTitle }) {
                 </li>
               ))}
             </ul>
+            <p>These may cover only some bikes of this model, and yours may already be fixed.</p>
           </>
+        )}
+
+        {state.status === 'done' && (
+          <p>
+            To be sure, <a href="https://www.nhtsa.gov/recalls" target="_blank" rel="noreferrer">check your VIN at nhtsa.gov</a>.
+          </p>
         )}
       </div>
     </div>

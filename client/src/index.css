@@ -290,10 +290,9 @@ button.secondary {
 .recall-empty {
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--tint-green);
-  color: var(--green);
-  font-weight: 600;
+  background: var(--page);
 }
+.recall-empty p + p { margin-top: 4px; }
 .recall-count { font-weight: 700; color: var(--red); }
 .recall-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .recall-card {

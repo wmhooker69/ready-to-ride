@@ -141,11 +141,12 @@ describe('looking up recalls', () => {
       consequence: 'A taillight that does not work reduces visibility.',
       remedy: 'Dealers will replace the camera, free of charge.',
       reportDate: '2018-11-15',
+      doNotRide: false,
     });
     // Missing fields are empty strings / null, never undefined or NHTSA extras.
     expect(res.body.results[1]).toEqual({
       campaignNumber: '16V123000', component: 'STEERING', summary: 'Bolts may loosen.',
-      consequence: '', remedy: 'Dealers will tighten them.', reportDate: null,
+      consequence: '', remedy: 'Dealers will tighten them.', reportDate: null, doNotRide: false,
     });
   });
 

@@ -18,6 +18,7 @@ describe('normalizeRecalls', () => {
       component: 'BRAKES',
       summary: 'Brake line may leak.',
       remedy: 'Dealers will replace the line.',
+      doNotRide: false,
     });
   });
 
@@ -38,6 +39,11 @@ describe('normalizeRecalls', () => {
     const { recalls } = normalizeRecalls({ count: 1, results: [{ Summary: '   ', Remedy: { nested: true } }] });
     expect(recalls[0]).toMatchObject({ component: 'Component not listed', summary: 'Not provided.', remedy: 'Not provided.' });
     expect(recalls[0].key).toBe('recall-0');
+  });
+
+  test('a "do not ride" recall is marked, from our server or from NHTSA', () => {
+    const { recalls } = normalizeRecalls({ results: [{ doNotRide: true }, { parkIt: true }, { parkIt: false }, {}] });
+    expect(recalls.map((r) => r.doNotRide)).toEqual([true, true, false, false]);
   });
 
   test('without a count, counts the results', () => {
